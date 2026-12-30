@@ -3,6 +3,7 @@ node_modules/
 dist/
 !ui/dist/
 tests/package-lock.json
+src-tauri/gen/
 
 # OS & editor files
 .DS_Store
