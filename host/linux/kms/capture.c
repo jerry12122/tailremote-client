@@ -325,7 +325,7 @@ static void emit_test(tr_capture_t *cap, uint32_t tick, bool settle) {
             static const uint32_t colors[6] = {0xff0000, 0xffff00, 0x00ff00,
                                                0x00ffff, 0x0000ff, 0xff00ff};
             bool white = (x + W - tick * 8 % W) % W < 16 || (x < 80 && y < 80);
-            pixels[y * W + x] = 0xff000000u | (white ? 0xffffffu : colors[bar] / (y < H / 2 ? 1 : 2));
+            pixels[y * W + x] = 0xff000000u | (white ? 0xffffffu : y < H / 2 ? colors[bar] : (colors[bar] >> 1) & 0x7f7f7f);
         }
     tr_frame_t f = {.source_cap = cap, .width = W, .height = H, .stride = W * 4,
                     .drm_format = DRM_FORMAT_XRGB8888, .dmabuf_fd = -1,
