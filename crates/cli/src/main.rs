@@ -30,6 +30,7 @@ TailRemote 指令列
 
   trc list                      列出主機和狀態
   trc open <主機>               開啟遠端視窗
+  trc trust <主機> [指紋]       顯示自簽憑證指紋；附上指紋就是確認信任
   trc send <主機> <檔案>...     把檔案送到主機的「下載」
   trc exec <主機> -- <指令>     在遠端執行指令（Windows 是 PowerShell，Linux 是 sh）
   trc ls <主機> [資料夾]        列出遠端資料夾
@@ -78,6 +79,7 @@ async fn run(command: Command) -> Result<()> {
             launch::open(&window_label(&host.id))?;
             print(&format!("正在開啟 {}\n", clean(&host.name)))
         }
+        Command::Trust { host, fingerprint } => trust(&host, fingerprint).await,
         Command::Send { host, files, to } => send(&host, files, to).await,
         // 讓腳本拿得到遠端指令的結束碼
         Command::Exec { host, command, timeout, json } => match remote::exec(&host, &command, timeout, json).await? {
@@ -158,6 +160,36 @@ async fn list(json: bool) -> Result<()> {
         out.push_str(&format!("{}  {}  {}\n", pad(name, column), pad(status, 8), clean(host.url.trim_end_matches('/'))));
     }
     print(&out)
+}
+
+/// 不互動詢問：腳本要自己附上從主機那邊拿到的指紋。
+async fn trust(query: &str, given: Option<String>) -> Result<()> {
+    let host = find(query).await?;
+    let name = clean(&host.name);
+    let url = Url::parse(&host.url).map_err(|e| e.to_string())?;
+    let dialer = Dialer::new().map_err(|e| e.to_string())?;
+    let (_, print_now) = tokio::time::timeout(Duration::from_secs(8), dialer.peek(&url))
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .ok_or(format!("拿不到 {name} 的憑證：主機要在線，而且網址是 https"))?;
+    // 貼上的指紋常帶冒號、空格或大寫
+    let given = given.map(|g| g.chars().filter(char::is_ascii_hexdigit).collect::<String>().to_ascii_lowercase());
+    let authority = trc_net::authority(&url);
+    match given {
+        None => print(&format!(
+            "{name} 的憑證指紋：\n{print_now}\n\n和主機上顯示的核對（Linux 受控端：tailremoted fingerprint），相符再執行：\n  trc trust {} {print_now}\n",
+            clean(&host.url)
+        )),
+        Some(given) if given != print_now => Err(format!("指紋不符，沒有記下。{name} 目前的指紋是 {print_now}")),
+        Some(_) if !trc_net::pins::trust(authority, &print_now) => {
+            Err(format!("{name} 記過別的指紋。確定主機重裝過的話，在桌面程式的主機設定關掉再打開「接受自簽憑證」"))
+        }
+        Some(_) if !host.prefs.allow_invalid_cert => {
+            print(&format!("已記下。還要在桌面程式的主機設定打開 {name} 的「接受自簽憑證」\n"))
+        }
+        Some(_) => print(&format!("已信任 {name} 的憑證\n")),
+    }
 }
 
 async fn send(query: &str, files: Vec<PathBuf>, to: Destination) -> Result<()> {

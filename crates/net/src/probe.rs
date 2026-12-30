@@ -41,9 +41,10 @@ impl Prober {
     pub async fn check(&self, url: &Url, accept_invalid: bool, limit: Duration) -> Health {
         match timeout(limit, self.attempt(url, accept_invalid)).await {
             Ok(Ok(())) => Health::Online,
-            // TCP 通了、TLS 沒過：不驗憑證再試一次，分辨「憑證有問題」和「根本不是 HTTPS」
-            Ok(Err(Failure::Tls)) if !accept_invalid => match timeout(limit, self.fresh(url, true)).await {
-                Ok(Ok(_)) => Health::BadCert,
+            // TCP 通了、TLS 沒過：不驗憑證再試一次，分辨「憑證有問題」和「根本不是 HTTPS」。
+            // 指紋還沒確認或變了也算憑證問題；探測絕不替使用者記指紋。
+            Ok(Err(Failure::Tls)) => match timeout(limit, self.answers(url)).await {
+                Ok(true) => Health::BadCert,
                 _ => Health::Offline,
             },
             _ => Health::Offline,
@@ -73,6 +74,11 @@ impl Prober {
             self.idle.lock().unwrap().insert(key, conn);
         }
         Ok(())
+    }
+
+    async fn answers(&self, url: &Url) -> bool {
+        let Ok((mut conn, _)) = self.dialer.peek(url).await else { return false };
+        head(&mut conn, url).await.is_ok()
     }
 
     async fn fresh(&self, url: &Url, accept_invalid: bool) -> Result<Option<Conn>, Failure> {

@@ -4,8 +4,9 @@ use std::{
     io::{BufRead, BufReader},
     process::{Command, Stdio},
     sync::Arc,
+    time::Duration,
 };
-use trc_net::{remote::Remote, upload::Error, Dialer};
+use trc_net::{remote::Remote, upload::Error, Dialer, Health, Prober};
 use url::Url;
 
 const PASSWORD: &str = "correct horse battery";
@@ -24,6 +25,17 @@ async fn against_the_real_host() {
     let (port, fingerprint) = line.trim().split_once(' ').unwrap();
     let url = Url::parse(&format!("https://127.0.0.1:{port}")).unwrap();
     let dialer = Arc::new(Dialer::new().unwrap());
+
+    // 勾了接受自簽，指紋沒確認過一樣拒絕，也不會自己記
+    assert_eq!(Remote::new(dialer.clone(), url.clone(), true).login(PASSWORD).await, Err(Error::Certificate));
+    // 健檢看得出是憑證問題，但不替使用者記指紋
+    let prober = Prober::new().unwrap();
+    for accept in [false, true] {
+        assert_eq!(prober.check(&url, accept, Duration::from_secs(8)).await, Health::BadCert);
+    }
+    assert!(!dir.join(".tailremote-client/pins.json").exists());
+    assert_eq!(dialer.peek(&url).await.unwrap().1, fingerprint);
+    assert!(trc_net::pins::trust(trc_net::authority(&url), fingerprint));
 
     // 自簽憑證：沒勾接受就拒絕
     assert_eq!(Remote::new(dialer.clone(), url.clone(), false).login(PASSWORD).await, Err(Error::Certificate));

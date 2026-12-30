@@ -8,7 +8,11 @@ use url::Url;
 async fn talks_to_the_agent() {
     let Ok(url) = env::var("TRC_AGENT_URL") else { return };
     let password = env::var("TRC_AGENT_PASSWORD").expect("TRC_AGENT_PASSWORD");
-    let remote = Remote::new(Arc::new(Dialer::new().unwrap()), Url::parse(&url).unwrap(), true);
+    let (dialer, url) = (Arc::new(Dialer::new().unwrap()), Url::parse(&url).unwrap());
+    // 自簽憑證要先確認過指紋
+    let (_, print) = dialer.peek(&url).await.unwrap();
+    assert!(trc_net::pins::trust(trc_net::authority(&url), &print));
+    let remote = Remote::new(dialer, url, true);
 
     assert!(remote.list("").await.is_err(), "沒登入不能看檔案");
     assert!(remote.login("wrong password").await.is_err());

@@ -8,6 +8,7 @@ pub enum Command {
     Version,
     List { json: bool },
     Open { host: String },
+    Trust { host: String, fingerprint: Option<String> },
     Send { host: String, files: Vec<PathBuf>, to: Destination },
     Exec { host: String, command: String, timeout: u32, json: bool },
     Ls { host: String, path: String, json: bool },
@@ -62,6 +63,11 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
         "version" | "-V" | "--version" => return Ok(Command::Version),
         "list" => Command::List { json },
         "open" => Command::Open { host: host(&mut plain)? },
+        "trust" => {
+            let host = host(&mut plain)?;
+            let fingerprint = plain.next().map(|p| p.into_string().map_err(|_| "指紋不是有效的文字")).transpose()?;
+            Command::Trust { host, fingerprint }
+        }
         "send" => {
             let host = host(&mut plain)?;
             let files: Vec<PathBuf> = plain.by_ref().map(PathBuf::from).collect();
@@ -116,6 +122,7 @@ mod tests {
         assert_eq!(p(&[]), Ok(Command::Help));
         assert_eq!(p(&["list", "--json"]), Ok(Command::List { json: true }));
         assert_eq!(p(&["open", "家裡 PC"]), Ok(Command::Open { host: "家裡 PC".into() }));
+        assert_eq!(p(&["trust", "pc", "ab12"]), Ok(Command::Trust { host: "pc".into(), fingerprint: Some("ab12".into()) }));
         let send = |host: &str, files: &[&str], to| {
             Ok(Command::Send { host: host.into(), files: files.iter().map(PathBuf::from).collect(), to })
         };

@@ -42,6 +42,8 @@ pub enum Error {
     /// 主機要密碼，但系統鑰匙圈裡沒有
     CodeNeeded,
     CodeWrong,
+    /// 明文連線上不送密碼
+    Insecure,
     /// 失敗太多次，主機要求等待的秒數
     Wait(u32),
     /// 主機說明的原因，內容不可信，顯示前要先濾掉控制字元
@@ -59,10 +61,11 @@ impl Error {
     pub fn explain(&self, host: &str) -> String {
         match self {
             Self::Unreachable => format!("連不上 {host}"),
-            Self::Certificate => format!("{host} 的憑證無法驗證。確定是自己的主機的話，在主機設定裡接受它的憑證"),
+            Self::Certificate => format!("{host} 的憑證無法驗證。自己的主機：在主機設定打開「接受自簽憑證」，開一次遠端畫面核對指紋（或執行 trc trust）"),
             Self::CodeNeeded => format!("{host} 需要密碼。在主機設定裡存好（或連線時勾「記住密碼」），再試一次"),
             Self::CodeWrong => format!("{host} 不接受存好的密碼，請在主機設定裡更新"),
             Self::Wait(s) => format!("{host} 收到太多次錯誤的密碼，請等 {s} 秒再試"),
+            Self::Insecure => format!("{host} 用的是沒有加密的 http，密碼不會送出。請用 https:// 重新新增這台主機"),
             Self::Refused(status, why) => format!("{host} 不收這個要求（{status}）{why}"),
             Self::Io(why) => why.clone(),
         }
@@ -114,6 +117,9 @@ impl<'a> Uploader<'a> {
 
     /// 用密碼登入。碼錯了不會重試：主機一分鐘只容許錯五次，再試會害瀏覽器也登不進去。
     pub async fn login(&mut self, code: &str) -> Result<(), Error> {
+        if !crate::may_send(self.url, code) {
+            return Err(Error::Insecure);
+        }
         let body = json!({ "token": code }).to_string();
         let reply = self.send("/api/auth", &[("Content-Type", "application/json")], body.as_bytes(), body.len() as u64, |_| {}).await?;
         match reply.status {
