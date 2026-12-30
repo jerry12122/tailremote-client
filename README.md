@@ -35,7 +35,7 @@ TailRemote Client 是一個以 **Tauri v2（Rust）＋ 系統原生 WebView** �
 會自動記住登入狀態、存取碼（系統鑰匙圈）與每台主機的視窗位置，並將 `Win`、`Alt+Tab`、`Cmd+Tab` 等系統級快捷鍵精準送到遠端主機，不再誤觸本機。
 
 > [!NOTE]
-> **目前狀態（v0.6.0）**：Rust 測試與 Linux 受控端的端到端測試通過；被控服務、開機啟動、RK3588 畫面、Windows 獨立受控端和 macOS 版**尚未在實機驗收**。
+> **目前狀態（v0.6.0）**：Rust 測試與 Linux 受控端的端到端測試通過；被控服務、開機啟動、RK3588 畫面和 macOS 版**尚未在實機驗收**。
 
 ## ✨ 特性
 
@@ -176,12 +176,12 @@ Windows 安裝版同時是控制端和被控端。裝完後按側邊欄的「本
 
 被控端程式是 [TailRemote](https://github.com/LewisOrton/tailremote) 的修改版，放在 `host/`（起點版本見 `host/UPSTREAM`，改了什麼見 `host/MODIFICATIONS.md`）。macOS 版只有控制端。
 
-## 🐧 只裝受控端
+## 🐧 其他機器裝受控端
 
-不需要控制端介面的機器，可以只裝受控端（下載檔在 [Releases](https://github.com/jerry12122/tailremote-client/releases)）：
+Linux 可以只裝受控端（下載檔在 [Releases](https://github.com/jerry12122/tailremote-client/releases)）：
 
 - **Linux x86_64 / ARM64**：檔案與終端機；RK3588 另有畫面與鍵鼠。見 [crates/agent/README.md](crates/agent/README.md)。
-- **Windows x64**：執行 `TailRemote-…-setup.exe`，再執行 `set-password.ps1` 設密碼。
+- **Windows x64**：沒有獨立的受控端安裝檔，安裝客戶端安裝檔 `TailRemoteClient-…-windows-x64-setup.exe`，再到「本機與密碼」開啟被控並設密碼（見[上一節](#️-被控端windows併在同一個程式)）。
 
 ## 📄 授權
 
