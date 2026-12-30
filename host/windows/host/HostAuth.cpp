@@ -62,16 +62,22 @@ constexpr size_t kMaxTrackedAuthPeers = 256;
 
 int rateLimitRetryAfterLocked(AuthFailures& authFailures, const std::string& peer, Clock::time_point now) {
     constexpr auto kWindow = std::chrono::seconds(60);
-    auto it = authFailures.byPeer.find(peer);
-    if (it == authFailures.byPeer.end()) return 0;
-    std::erase_if(it->second, [&](const auto& t) { return now - t >= kWindow; });
-    if (it->second.empty()) {
-        authFailures.byPeer.erase(it);
-        return 0;
+    // Cap across all peers, so rotating source addresses can't buy more guesses or PBKDF2 time.
+    constexpr size_t kMaxTotal = 60;
+    size_t total = 0, mine = 0;
+    auto oldest = now, oldestMine = now;
+    for (const auto& [name, list] : authFailures.byPeer) {
+        for (const auto& t : list) {
+            if (now - t >= kWindow) continue;
+            ++total;
+            if (t < oldest) oldest = t;
+            if (name != peer) continue;
+            ++mine;
+            if (t < oldestMine) oldestMine = t;
+        }
     }
-    if (it->second.size() < 5) return 0;
-
-    const auto oldest = it->second.front();
+    if (mine >= 5) oldest = oldestMine;
+    else if (total < kMaxTotal) return 0;
     auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - oldest).count();
     long long remSec = (60000 - elapsedMs + 999) / 1000;
     if (remSec < 1) remSec = 1;

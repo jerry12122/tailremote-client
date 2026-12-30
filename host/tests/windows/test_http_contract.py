@@ -14,6 +14,8 @@ import tempfile
 import threading
 import time
 import unittest
+import http.client
+import ssl
 from urllib.parse import quote
 
 EXE = Path(os.environ['LOCALAPPDATA']) / 'TailRemoteBuild-tailrtc/build-x64/Release/tailremote-http-test.exe'
@@ -301,6 +303,23 @@ class HTTPContract(unittest.TestCase):
             r=self.post('/api/auth',b'{"token":"wrong"}',headers={'Origin':f'http://127.0.0.1:{p}','X-Forwarded-For':f'203.0.113.{i}'},port=p)
             self.assertEqual(r[0],401 if i<5 else 429); self.assertTrue(json.loads(r[2])['authRequired'])
         self.assertEqual(self.request('/api/status',headers={'Cookie':'tr_direct='+token},port=p)[0],429)
+    def test_direct_rate_limit_all_peers(self):
+        p = unused_port()
+        token = self.direct(p)['token']
+        tls = ssl._create_unverified_context()
+        def guess(source, code):
+            c = http.client.HTTPSConnection('127.0.0.1', p, context=tls, timeout=5, source_address=(source, 0))
+            try:
+                c.request('POST', '/api/auth', json.dumps({'token':code}), {'Origin':f'https://127.0.0.1:{p}'})
+                r = c.getresponse(); r.read()
+                return r.status, r.getheader('Retry-After')
+            finally:
+                c.close()
+        for i in range(60):
+            self.assertEqual(guess(f'127.0.0.{2 + i // 5}', 'wrong')[0], 401, i)
+        # 61st guess comes from an address that has never failed; even the right code must wait.
+        status, wait = guess('127.0.0.200', token)
+        self.assertEqual(status, 429); self.assertTrue(1 <= int(wait) <= 60)
     def test_direct_hot_swap_rollback_disable(self):
         p,token=self.enable(); q=unused_port(); self.direct(q)
         self.wait(lambda:self.request(port=q)[0]==200)
