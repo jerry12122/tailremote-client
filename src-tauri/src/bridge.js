@@ -1,4 +1,4 @@
-// 在遠端網頁載入前執行。只做四件事：把攔截到的按鍵變成 DOM 事件、顯示切換提示、代填存取碼、不讓游標消失。
+// 在遠端網頁載入前執行。只做四件事：把攔截到的按鍵變成 DOM 事件、顯示切換提示、代填存取碼（含回報登入表單狀態）、不讓游標消失。
 // 這裡沒有任何可以呼叫桌面程式的介面。
 (() => {
   'use strict';
@@ -105,21 +105,38 @@
     }, 2000);
   }
 
+  // 登入表單現在的樣子：none 沒有要登入、form 等人輸入、pending 送出中、wrong 主機不接受
+  function authState() {
+    const form = document.getElementById('authForm');
+    const cell = form && !form.hidden && form.querySelector('#authToken');
+    if (!cell || !cell.getClientRects().length) return 'none';
+    if (form.classList.contains('pending')) return 'pending';
+    return form.classList.contains('invalid') ? 'wrong' : 'form';
+  }
+
+  // 使用者每按一次「連線」才會呼叫一次，這裡不重試
+  function submit(code) {
+    const state = authState();
+    if (state === 'none' || state === 'pending') return;
+    const form = document.getElementById('authForm');
+    const cell = form.querySelector('#authToken');
+    cell.value = code;
+    cell.dispatchEvent(new InputEvent('input', { bubbles: true, data: code }));
+    // 修改版主機是單一密碼欄位，要自己送出；原版的六格表單輸入完會自己送
+    if (cell.type === 'password') form.requestSubmit();
+  }
+
   let filled = false;
   // 每次載入只填一次。碼不對就留給使用者自己處理，免得重複嘗試被主機鎖住。
   function fill(code) {
     const deadline = Date.now() + 20000;
     const timer = setInterval(() => {
-      const form = document.getElementById('authForm');
-      const cell = form && !form.hidden && form.querySelector('#authToken');
-      if (filled || Date.now() > deadline || (form && form.classList.contains('invalid'))) return clearInterval(timer);
-      if (!cell || cell.value || !cell.getClientRects().length) return;
+      const state = authState();
+      if (filled || Date.now() > deadline || state === 'wrong') return clearInterval(timer);
+      if (state !== 'form' || document.querySelector('#authForm #authToken').value) return;
       filled = true;
       clearInterval(timer);
-      cell.value = code;
-      cell.dispatchEvent(new InputEvent('input', { bubbles: true, data: code }));
-      // 修改版主機是單一密碼欄位，要自己送出；原版的六格表單輸入完會自己送
-      if (cell.type === 'password') form.requestSubmit();
+      submit(code);
     }, 150);
   }
 
@@ -129,6 +146,8 @@
       locked: (on) => toast(on ? '已鎖定系統熱鍵' : '系統熱鍵已釋放，再連按兩下重新鎖定'),
       saved: (ok) => toast(ok ? '已儲存到「下載項目」' : '沒有下載成功'),
       fill,
+      submit,
+      authState,
     }),
   });
 })();

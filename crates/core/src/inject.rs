@@ -19,9 +19,17 @@ pub fn locked_script(locked: bool) -> String {
 
 /// 網頁載入後自動填入存取碼。碼經過 JSON 編碼，再跳脫 `<` 和行分隔符。
 pub fn credential_script(code: &str) -> String {
+    format!("window.__trc&&__trc.fill({})", literal(code))
+}
+
+/// 使用者剛在密碼框打的，立刻送出。
+pub fn submit_script(code: &str) -> String {
+    format!("window.__trc&&__trc.submit({})", literal(code))
+}
+
+fn literal(code: &str) -> String {
     let json = serde_json::to_string(code).unwrap_or_default();
-    let safe = json.replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
-    format!("window.__trc&&__trc.fill({safe})")
+    json.replace('<', "\\u003c").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029")
 }
 
 #[cfg(test)]
@@ -33,5 +41,6 @@ mod tests {
         let k = RemoteKey { code: "AltLeft", down: true, repeat: false, mods: 4 };
         assert_eq!(keys_script(&[k]), r#"window.__trc&&__trc.keys([["AltLeft",1,0,4],])"#);
         assert_eq!(credential_script("a\"<\u{2028}"), r#"window.__trc&&__trc.fill("a\"\u003c\u2028")"#);
+        assert_eq!(submit_script("</"), r#"window.__trc&&__trc.submit("\u003c/")"#);
     }
 }
