@@ -31,7 +31,7 @@ TailRemote 指令列
   trc list                      列出主機和狀態
   trc open <主機>               開啟遠端視窗
   trc send <主機> <檔案>...     把檔案送到主機的「下載」
-  trc exec <主機> -- <指令>     在遠端的 PowerShell 執行指令
+  trc exec <主機> -- <指令>     在遠端執行指令（Windows 是 PowerShell，Linux 是 sh）
   trc ls <主機> [資料夾]        列出遠端資料夾
   trc get <主機> <遠端檔> [本機] 取回檔案
   trc put <主機> <本機檔> <遠端路徑>

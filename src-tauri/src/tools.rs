@@ -146,8 +146,10 @@ fn plain_name(name: &str) -> bool {
     !(name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', ':']) || name.chars().any(char::is_control))
 }
 
+/// Windows 主機的路徑是 `C:\...`，Linux 受控端是 `/...`
 fn join_remote(dir: &str, name: &str) -> String {
-    format!("{}\\{name}", dir.trim_end_matches('\\'))
+    let sep = if dir.starts_with('/') { '/' } else { '\\' };
+    format!("{}{sep}{name}", dir.trim_end_matches(sep))
 }
 
 #[derive(Clone, Serialize)]
@@ -334,5 +336,7 @@ mod tests {
         }
         assert_eq!(join_remote("C:\\", "a"), "C:\\a");
         assert_eq!(join_remote("C:\\x\\", "a"), "C:\\x\\a");
+        assert_eq!(join_remote("/", "a"), "/a");
+        assert_eq!(join_remote("/home/x/", "a"), "/home/x/a");
     }
 }

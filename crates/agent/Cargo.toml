@@ -1,0 +1,33 @@
+[package]
+name = "tailremoted"
+version = "0.5.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "無畫面的受控端：讓 TailRemote Client 傳檔案、開終端機"
+
+# 只在 Linux 建置，不併進外層 workspace
+[workspace]
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+axum-server = { version = "0.7", default-features = false, features = ["tls-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+ring = "0.17"
+if-addrs = "0.13"
+hyper-util = { version = "0.1", features = ["tokio"] }
+portable-pty = "0.9"
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "time", "sync"] }
+tokio-util = { version = "0.7", features = ["io"] }
+futures-util = { version = "0.3", default-features = false }
+libc = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -82,7 +82,8 @@ class Pane {
   }
 
   join(name: string) {
-    const sep = this.remote || this.listing.path.includes('\\') ? '\\' : '/';
+    // `/` 開頭是 Linux 或 macOS 的路徑，不管在哪一欄
+    const sep = !this.listing.path.startsWith('/') && (this.remote || this.listing.path.includes('\\')) ? '\\' : '/';
     return this.listing.path.replace(/[\\/]+$/, '') + sep + name;
   }
 
