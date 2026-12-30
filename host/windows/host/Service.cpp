@@ -101,7 +101,7 @@ HANDLE launchHostInSession(DWORD sessionId) {
         return nullptr;
 
     std::wstring dir = executableDirectory();
-    std::wstring cmd = L"\"" + fs::join(dir, L"TailRemote.exe") + L"\" --host";
+    std::wstring cmd = L"\"" + executablePath() + L"\" --host";
     wchar_t desktop[] = L"winsta0\\default";
     STARTUPINFOW si{};
     si.cb = sizeof(si);
@@ -221,7 +221,7 @@ VOID WINAPI serviceMain(DWORD, LPWSTR*) {
     }
 
     reportStatus(SERVICE_RUNNING);
-    ensureFirewallRules(fs::join(executableDirectory(), L"TailRemote.exe"));
+    ensureFirewallRules(executablePath());
     WinHandle sasEvt{ensureSoftwareSasPolicy() ? createSystemOnlyEvent(kSasEventName) : nullptr};
 
     HANDLE child = nullptr;
@@ -441,7 +441,7 @@ bool serviceManaged() {
 
 int installService() {
     const std::wstring exeDir = executableDirectory();
-    const std::wstring exePath = fs::join(exeDir, L"TailRemote.exe");
+    const std::wstring exePath = executablePath();
     if (!fs::isTrustedServiceExecutable(exePath)) {
         std::fprintf(stderr, "Refusing to install service from an unprotected path.\n");
         return static_cast<int>(packSetupError(SetupStage::ServiceConfig, ERROR_ACCESS_DENIED));
@@ -573,7 +573,7 @@ int startService() {
 }
 
 int requestStartService() {
-    auto exe = fs::join(executableDirectory(), L"TailRemote.exe");
+    auto exe = executablePath();
     if (!fs::exists(exe)) return 1;
     ScopedStaCom com;
     SHELLEXECUTEINFOW sei{sizeof(sei)};
@@ -683,7 +683,7 @@ ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_b
             return {ServiceStartStatus::Failed, "Administrator privileges are required to start the TailRemote service."};
         }
         auto dir = executableDirectory();
-        auto exe = fs::join(dir, L"TailRemote.exe");
+        auto exe = executablePath();
         if (!fs::exists(exe)) {
             return {ServiceStartStatus::Failed, "Could not locate TailRemote.exe."};
         }

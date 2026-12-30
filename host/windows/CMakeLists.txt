@@ -68,7 +68,11 @@ add_library(media STATIC
   host/media/EncoderFrame.cpp
   host/media/EncoderSelection.cpp
 )
-target_sources(media INTERFACE $<TARGET_OBJECTS:noeh_stubs>)
+# The Rust single-program build links these libraries next to the real vcruntime
+option(TAILREMOTE_EMBED "Build the libraries for embedding in the client" OFF)
+if(NOT TAILREMOTE_EMBED)
+  target_sources(media INTERFACE $<TARGET_OBJECTS:noeh_stubs>)
+endif()
 target_include_directories(media PUBLIC host host/json)
 target_compile_definitions(media PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 if(MSVC)
@@ -126,6 +130,7 @@ if(MSVC)
 endif()
 
 add_library(host STATIC
+  host/EngineApi.cpp
   host/DisplayModes.cpp
   host/transfer/DropTargetProbe.cpp
   host/Host.cpp

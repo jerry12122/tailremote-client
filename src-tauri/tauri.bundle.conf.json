@@ -1,7 +1,9 @@
 {
   "bundle": {
     "resources": {
-      "../target/host/TailRemote/": "./",
+      "../host/web/": "Web/",
+      "../host/THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md",
+      "../LICENSE": "LICENSE",
       "../target/release/trc.exe": "trc.exe"
     },
     "windows": {

@@ -48,6 +48,7 @@ fn main() {
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("tauri build");
     embed_loader();
+    link_engine();
 }
 
 /// GNU 版要把 WebView2Loader.dll 包進 exe（見 src/loader.rs）。DLL 來自 webview2-com-sys 套件。
@@ -77,5 +78,32 @@ fn embed_loader() {
             return None;
         }
         fs::read_dir(dir).ok()?.flatten().filter(|e| e.path().is_dir()).find_map(|e| find(&e.path(), arch, depth + 1))
+    }
+}
+
+/// 連結 CMake 編好的 C++ 核心。函式庫位置可以用 TRC_ENGINE_BUILD 改。
+fn link_engine() {
+    use std::{env, path::PathBuf};
+    println!("cargo:rerun-if-env-changed=TRC_ENGINE_BUILD");
+    if env::var_os("CARGO_FEATURE_ENGINE").is_none() || env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let build = env::var_os("TRC_ENGINE_BUILD")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA")).join("TailRemoteBuild").join("build-x64-embed"));
+    let mbedtls = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir")).join("../host/tailrtc/.deps/mbedtls-min/lib");
+    for dir in [build.join("Release"), build.join("tailrtc/Release"), mbedtls] {
+        println!("cargo:rustc-link-search=native={}", dir.display());
+    }
+    println!("cargo:rerun-if-changed={}", build.join("Release/host.lib").display());
+    for lib in ["host", "rtc", "media", "tailrtc", "mbedtls", "mbedx509", "mbedcrypto"] {
+        println!("cargo:rustc-link-lib=static:-bundle={lib}");
+    }
+    for lib in [
+        "advapi32", "uuid", "uiautomationcore", "d3d11", "d3dcompiler", "dxgi", "shcore", "windowsapp", "mfplat", "mfuuid", "ole32",
+        "oleaut32", "winmm", "ws2_32", "iphlpapi", "avrt", "winhttp", "wtsapi32", "wintrust", "version", "setupapi", "cfgmgr32",
+        "newdev", "windowscodecs", "powrprof", "userenv", "bcrypt", "crypt32", "secur32", "dnsapi", "user32", "gdi32", "shell32",
+    ] {
+        println!("cargo:rustc-link-lib={lib}");
     }
 }

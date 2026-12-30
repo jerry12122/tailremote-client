@@ -3,6 +3,8 @@
 mod capture;
 mod commands;
 mod discovery;
+#[cfg(all(windows, feature = "engine"))]
+mod engine;
 mod fatal;
 mod hub;
 mod machine;
@@ -21,6 +23,10 @@ use tauri::{AppHandle, DeviceEventFilter, Manager};
 use trc_core::hosts::is_window_label;
 
 fn main() {
+    #[cfg(all(windows, feature = "engine"))]
+    if let Some(code) = engine::run_mode() {
+        std::process::exit(code);
+    }
     fatal::install();
     let Some(home) = std::env::home_dir() else { fatal::exit("找不到你的使用者資料夾。") };
     let dir = home.join(".tailremote-client");

@@ -16,14 +16,9 @@ type Result<T> = std::result::Result<T, String>;
 pub const LABEL: &str = "machine";
 const API: &str = "http://127.0.0.1:17581";
 
-/// 只有 Windows 的安裝版才有引擎。
-fn engine() -> Option<PathBuf> {
-    let path = std::env::current_exe().ok()?.with_file_name("TailRemote.exe");
-    (cfg!(windows) && path.is_file()).then_some(path)
-}
-
+/// 引擎是不是編進這個執行檔了（只有 Windows 安裝版）。
 pub fn installed() -> bool {
-    engine().is_some()
+    cfg!(all(windows, feature = "engine"))
 }
 
 fn hidden(mut command: Command) -> Command {
@@ -38,12 +33,11 @@ fn enabled() -> bool {
     sc.args(["query", "TailRemote"]).output().is_ok_and(|o| o.status.success())
 }
 
-/// 服務之外，使用者工作階段裡還要有一個引擎行程（擷取畫面要用）。重複啟動會自己結束。
+/// 被控開著時，這個程式順便當畫面擷取橋接。
 pub fn start_engine() {
-    if let Some(engine) = engine() {
-        if enabled() {
-            let _ = Command::new(engine).arg("--background").spawn();
-        }
+    #[cfg(all(windows, feature = "engine"))]
+    if enabled() {
+        crate::engine::start_capture_bridge();
     }
 }
 
@@ -116,7 +110,10 @@ pub async fn machine_status(view: Webview) -> Result<Value> {
 #[tauri::command]
 pub async fn machine_enable(view: Webview, on: bool) -> Result<()> {
     own(&view)?;
-    let engine = engine().ok_or("這個版本沒有附被控元件")?;
+    if !installed() {
+        return Err("這個版本沒有附被控元件".into());
+    }
+    let engine = std::env::current_exe().map_err(|e| e.to_string())?;
     let script = format!(
         "$p = Start-Process -FilePath '{}' -ArgumentList '{}' -Verb RunAs -PassThru; $p.WaitForExit(); exit $p.ExitCode",
         engine.to_string_lossy().replace('\'', "''"),

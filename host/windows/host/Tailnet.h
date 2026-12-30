@@ -379,4 +379,6 @@ inline bool configureServeWith(const Tailnet& net, std::string& err, TailnetErrK
 }
 
 std::wstring executableDirectory();
+// 服務和開機啟動要指回自己這個執行檔，檔名不寫死
+std::wstring executablePath();
 } // namespace tv

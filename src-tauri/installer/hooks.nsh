@@ -6,7 +6,11 @@
   Pop $0
   nsExec::Exec 'taskkill.exe /F /IM TailRemote.exe'
   Pop $0
+  nsExec::Exec 'taskkill.exe /F /IM TailRemoteClient.exe'
+  Pop $0
   Sleep 1500
+  Delete "$INSTDIR\TailRemote.exe"
+  Delete "$INSTDIR\tailremote.com"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -15,19 +19,19 @@
   nsExec::Exec 'sc.exe query TailRemote'
   Pop $0
   ${If} $0 == 0
-    ExecWait '"$INSTDIR\TailRemote.exe" --enable'
+    ExecWait '"$INSTDIR\TailRemoteClient.exe" --enable'
   ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
-    ExecWait '"$INSTDIR\TailRemote.exe" --disable'
+    ExecWait '"$INSTDIR\TailRemoteClient.exe" --disable'
     DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "TailRemoteClient"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "TailRemote"
   ${Else}
     nsExec::Exec 'sc.exe stop TailRemote'
     Pop $0
   ${EndIf}
-  nsExec::Exec 'taskkill.exe /F /IM TailRemote.exe'
+  nsExec::Exec 'taskkill.exe /F /IM TailRemoteClient.exe'
   Pop $0
 !macroend

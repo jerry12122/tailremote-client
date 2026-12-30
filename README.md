@@ -187,7 +187,7 @@ AGPL-3.0-only，全文見 `LICENSE`。把修改版給別人使用（包含讓他
 
 ```bat
 build-windows.bat            # 產出 dist\TailRemoteClient.exe 與 dist\trc.exe
-build-windows.bat installer  # 單一安裝檔（控制端、被控端和 trc.exe；需 CMake、Python 3）
+build-windows.bat installer  # 單一安裝檔（控制端、被控端和 trc.exe；需 CMake）
 ```
 
 ### macOS

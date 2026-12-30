@@ -5,7 +5,8 @@ param(
     [string]$Cache=(Join-Path $env:LOCALAPPDATA 'TailRemoteBuild'),
     [switch]$Tests,
     [switch]$UnitTests,
-    [switch]$HttpTests
+    [switch]$HttpTests,
+    [switch]$Embed
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -14,16 +15,18 @@ $Cache=(Resolve-Path $Cache).Path
 
 & "$root/tailrtc/scripts/build_mbedtls_min.ps1" -Architecture $Architecture | Out-Host
 
-$build="$Cache/build-$Architecture"
+$build="$Cache/build-$Architecture$(if($Embed){'-embed'})"
+$embedded=if($Embed){'ON'}else{'OFF'}
 $platform='x64'
 $buildUnitTests=if($Tests -or $UnitTests){'ON'}else{'OFF'}
 $buildHttpTests=if($HttpTests){'ON'}else{'OFF'}
 & cmake -S "$root/windows" -B $build -A $platform `
     "-DTAILREMOTE_BUILD_TESTS=$buildUnitTests" `
     "-DTAILREMOTE_HTTP_TESTS=$buildHttpTests" `
-    "-DTAILREMOTE_VERSION=$Version" | Out-Host
+    "-DTAILREMOTE_VERSION=$Version" "-DTAILREMOTE_EMBED=$embedded" | Out-Host
 if($LASTEXITCODE -ne 0){throw 'CMake configure failed'}
-& cmake --build $build --config Release --parallel | Out-Host
+$only=if($Embed){@('--target','host')}else{@()}
+& cmake --build $build --config Release --parallel @only | Out-Host
 if($LASTEXITCODE -ne 0){throw 'Windows build failed'}
 $out="$build/Release"
 foreach($doc in @('LICENSE','THIRD_PARTY_LICENSES.md')){

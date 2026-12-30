@@ -6,6 +6,8 @@ license = "AGPL-3.0-only"
 description = "TailRemote 桌面控制端"
 
 [features]
+# 把被控引擎（host/ 的 C++ 核心）連結進來。要 MSVC 工具鏈，並先跑過 host\windows\build.ps1
+engine = []
 # 正式版從執行檔裡讀介面檔案，不連開發伺服器
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
