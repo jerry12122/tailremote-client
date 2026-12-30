@@ -8,6 +8,7 @@ use axum::{
     response::{Html, IntoResponse},
 };
 use hyper_util::rt::TokioIo;
+use std::net::SocketAddrV4;
 
 const LOGIN: &str = "<h3>TailRemote</h3><form><input type=password name=p placeholder=密碼 autofocus> <button>登入</button></form><p id=m></p>\
 <script>document.forms[0].onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},\
@@ -17,15 +18,37 @@ fn upstream() -> String {
     std::env::var("TAILREMOTE_UPSTREAM").unwrap_or_else(|_| "127.0.0.1:7442".into())
 }
 
-/// 上游主機的權杖由啟動腳本產生；每次都重讀，主機重啟換權杖也不用重開 agent。
-fn token() -> std::io::Result<String> {
+/// 啟動腳本每開一次主機就換一份：第一行是權杖，第二行是主機該用的 uid。
+fn credentials() -> Option<(String, u32)> {
     let path = std::env::var("TAILREMOTE_TOKEN_FILE").unwrap_or_else(|_| "/run/tailremote/token".into());
-    Ok(std::fs::read_to_string(path)?.trim().to_string())
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut lines = text.lines();
+    Some((lines.next()?.to_string(), lines.next()?.parse().ok()?))
+}
+
+/// 主機沒在跑時任何本機使用者都佔得到這個埠，送權杖前先確認監聽者。
+/// `table` 是 /proc/net/tcp：第 2 欄本機位址、第 4 欄狀態（0A = 監聽）、第 8 欄 uid。
+fn owned_by(table: &str, address: SocketAddrV4, uid: u32) -> bool {
+    let port = address.port();
+    let exact = format!("{:08X}:{port:04X}", u32::from_ne_bytes(address.ip().octets()));
+    let any = format!("00000000:{port:04X}");
+    let mut owners = table
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .filter(|f| f.len() > 7 && f[3] == "0A" && (f[1] == exact || f[1] == any))
+        .map(|f| f[7].parse() == Ok(uid))
+        .peekable();
+    owners.peek().is_some() && owners.all(|ok| ok)
+}
+
+fn listener_is(address: SocketAddrV4, uid: u32) -> bool {
+    std::fs::read_to_string("/proc/net/tcp").is_ok_and(|table| owned_by(&table, address, uid))
 }
 
 /// 不讓遠端觸發上游的自我更新和它自己的直連設定。
+/// 上游會把路徑做百分比解碼再比對，所以含 `%` 的一律擋；檢視器的路徑用不到。
 fn blocked(path: &str) -> bool {
-    path.starts_with("/api/update") || path == "/api/direct"
+    path.contains('%') || path.starts_with("/api/update") || path == "/api/direct"
 }
 
 pub async fn proxy(State(app): State<Shared>, mut request: Request) -> crate::Reply {
@@ -48,12 +71,14 @@ pub async fn proxy(State(app): State<Shared>, mut request: Request) -> crate::Re
     if blocked(path) {
         return fail(StatusCode::FORBIDDEN, "Not available on this computer.");
     }
+    if !app.files && path.starts_with("/api/files/") {
+        return fail(StatusCode::FORBIDDEN, "File access is turned off on this computer.");
+    }
 
     let down = || fail(StatusCode::BAD_GATEWAY, "The screen service is not running.");
     let upstream = upstream();
-    let Ok(cookie) = token().and_then(|t| HeaderValue::from_str(&format!("tr_auth={t}")).map_err(std::io::Error::other)) else {
-        return down();
-    };
+    let (Some((token, uid)), Ok(address)) = (credentials(), upstream.parse::<SocketAddrV4>()) else { return down() };
+    let Ok(cookie) = HeaderValue::from_str(&format!("tr_auth={token}")) else { return down() };
     let target = request.uri().path_and_query().map_or("/", |p| p.as_str()).to_string();
     let (Ok(uri), Ok(host)) = (target.parse(), HeaderValue::from_str(&upstream)) else { return down() };
     *request.uri_mut() = uri;
@@ -68,7 +93,14 @@ pub async fn proxy(State(app): State<Shared>, mut request: Request) -> crate::Re
     headers.insert(header::HOST, host);
     headers.insert(header::COOKIE, cookie);
 
-    let Ok(stream) = tokio::net::TcpStream::connect(&upstream).await else { return down() };
+    // 連線前後各查一次：佔位的人沒辦法在兩次之間換成真的主機
+    if !listener_is(address, uid) {
+        return down();
+    }
+    let Ok(stream) = tokio::net::TcpStream::connect(address).await else { return down() };
+    if !listener_is(address, uid) {
+        return down();
+    }
     let Ok((mut sender, connection)) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await else { return down() };
     tokio::spawn(connection);
     let Ok(response) = sender.send_request(request).await else { return down() };
@@ -83,6 +115,19 @@ mod tests {
     #[test]
     fn update_endpoints_stay_local() {
         assert!(super::blocked("/api/update/install") && super::blocked("/api/direct"));
+        assert!(super::blocked("/api/%75pdate/install") && super::blocked("/api/%64irect") && super::blocked("/%61pi/direct"));
         assert!(!super::blocked("/api/offer") && !super::blocked("/api/files/upload"));
+    }
+
+    #[test]
+    fn token_only_goes_to_the_expected_uid() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let std::net::SocketAddr::V4(address) = listener.local_addr().unwrap() else { unreachable!() };
+        // SAFETY: getuid 沒有前提條件
+        let me = unsafe { libc::getuid() };
+        assert!(super::listener_is(address, me));
+        assert!(!super::listener_is(address, me + 1));
+        drop(listener);
+        assert!(!super::listener_is(address, me), "沒人在聽也不能送");
     }
 }

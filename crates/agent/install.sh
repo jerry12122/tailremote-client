@@ -10,6 +10,13 @@ unit=/etc/systemd/system/tailremoted.service
 if [ "${1:-}" = --uninstall ]; then
     systemctl disable --now tailremoted 2>/dev/null || true
     rm -f "$unit" /usr/local/bin/tailremoted
+    # install-screen.sh 裝的東西
+    screen=/etc/systemd/system/tailremote-screen.service
+    if [ -f "$screen" ]; then
+        systemctl disable --now tailremote-screen 2>/dev/null || true
+        rm -rf "$screen" /opt/tailremote-kms /etc/modules-load.d/tailremote-screen.conf
+        systemctl --global unmask tailremote-host.service
+    fi
     systemctl daemon-reload
     echo "已解除安裝。設定和憑證留在 /etc/tailremoted"
     exit 0

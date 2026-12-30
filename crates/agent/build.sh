@@ -22,6 +22,9 @@ MSYS_NO_PATHCONV=1 docker run --rm \
     for arch in x86_64 aarch64; do cp /target/$arch-unknown-linux-musl/release/tailremoted /out/tailremoted-$arch; done
     cp Cargo.lock /out/Cargo.lock'
 cp "$out/Cargo.lock" "$here/Cargo.lock" && rm "$out/Cargo.lock"
-cp "$here/install.sh" "$here/README.md" "$out/"
-mkdir -p "$out/rk" && cp "$here"/rk/install-rk.sh "$here"/rk/publish.sh "$here"/rk/mediamtx.yml "$here"/rk/rk_vsync_enc.c "$out/rk/"
+cp "$here/install.sh" "$here/install-screen.sh" "$here/README.md" "$out/"
+# 畫面主機帶原始碼，安裝時在目標機器上編譯（RK 的 MPP/RGA 只有廠商套件）
+rm -rf "$out/host" "$out/rk"
+mkdir "$out/host"
+tar -C "$here/../../host" --exclude=.deps -cf - linux shared tailrtc web LICENSE THIRD_PARTY_LICENSES.md | tar -C "$out/host" -xf -
 ls -l "$out"

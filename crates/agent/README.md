@@ -1,6 +1,6 @@
 # tailremoted：沒有控制端介面的 Linux 受控端
 
-用 TailRemote Client 或 `trc` 連進來傳檔案、開終端機；RK3588 另外可以看畫面、操作鍵鼠。
+用 TailRemote Client 或 `trc` 連進來傳檔案、開終端機；另外可以裝遠端畫面（看畫面、操作鍵鼠）。
 走 HTTPS（自簽憑證），預設埠 7444。
 
 ## 建置
@@ -27,14 +27,37 @@
     sudo -u <帳號> tailremoted set-password      # 改密碼
     sudo -u <帳號> tailremoted token             # agent 專用權杖，--revoke 撤銷
 
-## RK3588 畫面
+## 遠端畫面
 
-    sudo ./rk/install-rk.sh <帳號>
+    sudo ./install-screen.sh <帳號>                     # 取代 install.sh
+    sudo ./install-screen.sh <帳號> --listen eth0       # serve 的參數直接接在後面
+    sudo ./install.sh --uninstall                       # 畫面一起移除
 
-會在機器上編譯 `rk_vsync_enc`，需要 MediaMTX、ffmpeg、g++ 和 libdrm / librga / librockchip-mpp 的開發套件。
-影像服務以 root 執行（讀 DRM 畫面需要），受控端本身仍是 `<帳號>`。
+會在機器上編譯 `host/` 裡的畫面主機（DRM 擷取 + uinput 輸入）。apt 系統自動裝依賴套件。
+有 librockchip-mpp 和 librga 的開發套件（RK3588）就用硬體編碼，沒有則用 VA-API 或 x264。
+
+裝好後 `tailremote-screen.service` 開機啟動，跟著作用中的桌面切換主機：
+
+| 桌面 | 主機 |
+|------|------|
+| GNOME / KDE / Sway / Hyprland | `/usr/bin/tailremote`（本 repo 建的 `.deb` / Arch 套件），以桌面使用者執行。沒裝就用下面那個 |
+| Weston / X11 / 登入畫面 | `/opt/tailremote-kms/tailremote`，以 root 執行（`HOME=/root`，收到的檔案放在那裡） |
+
+套件附的 `tailremote-host.service`（使用者服務）會跟它搶 7442，安裝時會全域 mask，解除安裝時 unmask。
+主機只聽 127.0.0.1，對外一律經過 `tailremoted`（7444）的密碼認證；`--listen` 不管 WebRTC 媒體的 UDP。
 遠端能操作鍵鼠，所以桌面（Weston 等）不要用 root 跑。
 
-舊版 `rk-remote`（6080 / 6081，沒有認證）要先停掉，埠號和 MediaMTX 會衝突。
+不經 logind 啟動的 Weston / Xorg，只認 root 和 `<帳號>` 的行程；用別的服務帳號跑就在下面的設定檔指定
+`TAILREMOTE_COMPOSITOR_USER=<帳號>`。連到非 root 的桌面時，剪貼簿指令以該使用者執行。
 
-影像走 UDP/TCP 8189，由 MediaMTX 監聽所有介面，`--listen` 管不到它。
+`set-password`、`token`、`token --revoke` 之後，畫面服務幾秒內重開主機，已連上的畫面會中斷。
+`tailremoted` 改過 `TAILREMOTED_DIR` 的話，下面的設定檔要寫同一個值。
+
+直立面板之類的調整寫在 `/etc/default/tailremote-screen`，改完 `sudo systemctl restart tailremote-screen`：
+
+    TAILREMOTE_ROTATE=270            # 畫面轉向：90 / 180 / 270
+    TAILREMOTE_INPUT_ROTATE=ccw90    # 面板相對於畫面的方向：cw90 / ccw90 / 180
+    TAILREMOTE_INPUT=touch           # 左鍵當手指點觸控螢幕
+
+裝過舊版 MediaMTX 畫面服務（`tailremoted-video`）的機器，安裝時會自動移除。
+更早的 `rk-remote`（6080 / 6081，沒有認證）要自己停掉。

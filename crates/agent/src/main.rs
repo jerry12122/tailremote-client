@@ -160,7 +160,7 @@ fn router(app: Shared) -> Router {
         .route("/api/term/{id}/input", post(shell::input))
         .route("/api/term/{id}/resize", post(shell::resize))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
-        .route("/api/auth", post(login))
+        .route("/api/auth", post(login).layer(DefaultBodyLimit::max(4096)))
         // 其餘交給畫面主機，認證在 proxy 裡做
         .fallback(screen::proxy)
         .layer(DefaultBodyLimit::disable())
