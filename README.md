@@ -7,7 +7,7 @@
 <p align="center"><b>集中管理多台 TailRemote 主機的桌面控制端。多分頁與獨立視窗自由切換、原生系統快捷鍵攔截、內建檔案傳輸與指令列。</b></p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v0.5.0-1E6EF4">
+  <img alt="版本" src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v0.6.0-1E6EF4">
   <img alt="平台" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS-6E7781">
   <a href="https://github.com/jerry12122/tailremote-client/actions/workflows/build.yml"><img alt="Build" src="https://github.com/jerry12122/tailremote-client/actions/workflows/build.yml/badge.svg"></a>
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white">
@@ -27,15 +27,15 @@
 </p>
 
 <p align="center">
-  <img src="assets/demos/hero.svg" alt="TailRemote Client 主視窗示意：左側為 Tailscale 主機列表與即時狀態，右側為多分頁遠端桌面畫面與檔案傳輸入口。" width="820">
+  <img src="assets/demos/hero.svg" alt="TailRemote Client 主視窗示意：左側為主機列表與即時狀態，右側為多分頁遠端桌面畫面與檔案傳輸入口。" width="820">
 </p>
 
-TailRemote Client 是一個以 **Tauri v2（Rust）＋ 系統原生 WebView** 打造的桌面控制端，介面採用 TypeScript 與 Tailwind CSS。左邊自動列出所有 Tailscale 主機與即時狀態，右邊以分頁集中管理多個遠端桌面，也能隨時將任一分頁拉成獨立視窗；並內建獨立的檔案傳輸視窗與 `trc` 指令列工具。
+TailRemote Client 是一個以 **Tauri v2（Rust）＋ 系統原生 WebView** 打造的桌面遠端程式（Windows 版同時是控制端和被控端），介面採用 TypeScript 與 Tailwind CSS。左邊是你加入的主機與即時狀態，右邊以分頁集中管理多個遠端桌面，也能隨時將任一分頁拉成獨立視窗；並內建獨立的檔案傳輸視窗與 `trc` 指令列工具。
 
 會自動記住登入狀態、存取碼（系統鑰匙圈）與每台主機的視窗位置，並將 `Win`、`Alt+Tab`、`Cmd+Tab` 等系統級快捷鍵精準送到遠端主機，不再誤觸本機。
 
 > [!NOTE]
-> **目前狀態（v0.5.0）**：Windows 版已編譯為單一執行檔，macOS 版已通過型別檢查。兩者皆尚未在實體電腦上完整跑過人工驗收，建議使用前先對照底部的 [驗收狀態](#-驗收狀態與規格備註) 確認。
+> **目前狀態（v0.6.0）**：Rust 測試與 Linux 受控端的端到端測試通過；被控服務、開機啟動、RK3588 畫面、Windows 獨立受控端和 macOS 版**尚未在實機驗收**。
 
 ## ✨ 特性
 
@@ -66,10 +66,11 @@ TailRemote Client 是一個以 **Tauri v2（Rust）＋ 系統原生 WebView** �
 
 還有這些細節：
 
-- **Tailscale 自動探索＋手動主機**：自動列出 Tailscale 節點，也可手動新增區網 HTTP 位址；每 10 秒背景健檢，狀態同時以形狀與文字呈現（實心圓在線、空心圓離線、三角形憑證未驗證）。
-- **自訂主機別名**：右鍵、按 <kbd>F2</kbd> 或於主機設定裡重新命名，Tailscale 與手動主機皆適用；重開與重新掃描後仍保留，清空即可還原原名。
-- **多連線完美並存**：同時開啟多台主機互不影響；v0.5.0 起同一台主機用不同位址（如 Tailscale 名稱＋區網 IP）也能並存，同網址則自動切換至已開啟的分頁或視窗。
-- **系統鑰匙圈儲存存取碼**：區網直連的 6 位存取碼存入 Windows 認證管理員或 macOS 鑰匙圈，不寫入明文檔案。
+- **IP 直接連線**：填 IP 或電腦名稱就能新增主機（預設 `https` 7444）；官方版 TailRemote 主機貼完整網址一樣能加。每 10 秒背景健檢，狀態同時以形狀與文字呈現（實心圓在線、空心圓離線、三角形憑證未驗證）。
+- **遠端檔案與終端機**：雙欄拖曳傳檔、互動終端機，`trc exec`／`ls`／`get`／`put` 給腳本和 agent 用。
+- **自訂主機別名**：右鍵、按 <kbd>F2</kbd> 或於主機設定裡重新命名；重開後仍保留，清空即可還原原名。
+- **多連線完美並存**：同時開啟多台主機互不影響；同一台主機用不同位址（如電腦名稱＋IP）也能並存，同網址則自動切換至已開啟的分頁或視窗。
+- **系統鑰匙圈儲存密碼**：主機密碼存入 Windows 認證管理員或 macOS 鑰匙圈，不寫入明文檔案。
 - **Apple HIG 介面與無障礙支援**：支援淺色、深色、提高對比、減少動態、Windows 高對比主題，畫面放大至 200% 依然完整可用；小字對比度皆達 4.5:1 以上。
 
 ## 📦 直接執行與系統需求
@@ -163,17 +164,24 @@ Windows 下將 `trc.exe` 與 `TailRemoteClient.exe` 放在同一資料夾即可�
 | `trc put <主機> <本機檔> <遠端路徑> [--force]` | 上傳檔案到指定路徑 |
 | `trc send <主機> <檔案...> [--to download\|desktop\|clipboard]` | 傳送檔案至遠端下載、桌面或直接放入遠端剪貼簿（不支援資料夾與 `*`，PowerShell 可用 `(Get-ChildItem *.pdf)`） |
 
-- **主機比對**：可輸入自訂名稱（新舊名稱皆可）、Tailscale 名稱、IP 或完整網址；若有多台符合會列出清單請你挑選，不會自行猜測。名稱含空白請加雙引號，以 `-` 開頭時請先加 `--`。
+- **主機比對**：可輸入自訂名稱（新舊名稱皆可）、電腦名稱、IP 或完整網址；若有多台符合會列出清單請你挑選，不會自行猜測。名稱含空白請加雙引號，以 `-` 開頭時請先加 `--`。
 - **結束代碼**：`0` 成功、`1` 執行失敗、`2` 指令語法錯誤。
 - **安全性**：需存取碼的主機僅從系統鑰匙圈讀取，不提供密碼參數（避免留存於 shell history），錯誤亦不自動重試（防觸發主機端 1 分鐘錯 5 次鎖定）。所有主機名與檔名一律以純文字處理，不經 shell 直譯並濾除控制字元。
 
 ## 🖥️ 被控端（Windows，併在同一個程式）
 
-Windows 安裝版同時是控制端和被控端。裝完後按側邊欄的「這台電腦」（或系統匣圖示）：開啟被控、設密碼、開放檔案與終端機、建立 agent 權杖。「允許被控」預設關閉；開啟時會跳出系統管理員確認，之後開機自動啟動。
+Windows 安裝版同時是控制端和被控端。裝完後按側邊欄的「本機與密碼」（或系統匣圖示）：開啟被控、設密碼、開放檔案與終端機、建立 agent 權杖。「允許被控」預設關閉；開啟時會跳出系統管理員確認，之後開機自動啟動。
 
 區網直連時，控制端要勾選接受自簽憑證；第一次連線記下憑證指紋，之後指紋不同就拒絕。
 
 被控端程式是 [TailRemote](https://github.com/LewisOrton/tailremote) 的修改版，放在 `host/`（起點版本見 `host/UPSTREAM`，改了什麼見 `host/MODIFICATIONS.md`）。macOS 版只有控制端。
+
+## 🐧 只裝受控端
+
+不需要控制端介面的機器，可以只裝受控端（下載檔在 [Releases](https://github.com/jerry12122/tailremote-client/releases)）：
+
+- **Linux x86_64 / ARM64**：檔案與終端機；RK3588 另有畫面與鍵鼠。見 [crates/agent/README.md](crates/agent/README.md)。
+- **Windows x64**：執行 `TailRemote-…-setup.exe`，再執行 `set-password.ps1` 設密碼。
 
 ## 📄 授權
 
@@ -215,7 +223,7 @@ npm run build
 | 模組 | 職責 |
 |---|---|
 | `crates/core`（`trc-core`） | 平台無關核心邏輯：主機狀態、按鍵攔截判斷、分頁與視窗路由、多螢幕幾何計算、設定儲存 |
-| `crates/net`（`trc-net`） | 主控台與 CLI 共用網路層：Tailscale 探索、主機健康檢查、檔案上傳、系統鑰匙圈存取碼 |
+| `crates/net`（`trc-net`） | 主控台與 CLI 共用網路層：主機健康檢查、檔案上傳、系統鑰匙圈存取碼 |
 | `crates/cli`（`trc-cli`） | `trc` 指令列執行檔與安全整合測試 |
 | `src-tauri`（`tailremote-client`） | Tauri v2 桌面主程式、多 WebView 工作區管理、Windows / macOS 原生鍵盤鉤子與系統選單 |
 | `ui` | TypeScript + Tailwind CSS v4 前端介面（主機列表、分頁列、設定對話框、檔案傳輸視窗） |
@@ -252,38 +260,14 @@ npm run build
 <details>
 <summary><b>點此展開：與 TailRemote v2.5.1 規格差異說明</b></summary>
 
-- **Tailscale 模式無密碼**：7443 埠直接採 Tailscale 身分驗證；「記住密碼」對應區網直連的 6 位存取碼。
 - **區網直連為 HTTP**：手動新增區網主機時請照 TailRemote 顯示的 HTTP 網址輸入。
 - **原生貼上行為**：`Ctrl+V` / `Cmd+V` 不轉為合成按鍵，確保遠端網頁能接收剪貼簿內容。
 - **系統保留鍵限制**：Windows 無法攔截 `Ctrl+Alt+Del`（以 `Ctrl+Alt+End` 替代）；`Win+L` 依系統限制多半仍會鎖定本機，本程式不會修改登錄檔。
-- **節能探測**：最小化或收起主機列表時暫停輪詢，列表重新顯示即刻更新；Tailscale 標示為離線的裝置改為每 60 秒隨清單檢查一次。
+- **節能探測**：最小化或收起主機列表時暫停輪詢，列表重新顯示即刻更新。
 
 </details>
 
-<details>
-<summary><b>點此展開：v0.5.0 驗收項目清單（已自動測試 vs 待實機確認）</b></summary>
-
-| 規格項目 | 已測（製作環境） | 待實機確認（Windows / macOS） |
-|---|---|---|
-| 列表列出主機與 7443 狀態 | 解析、探測邏輯、畫面 | 讀取真實 Tailscale 清單 |
-| 點擊開啟遠端、重開免重新登入 | 僅通過編譯 | 整項 |
-| 分頁切換、關閉、側欄排版 | 畫面操作 | 遠端疊層對齊、切換不閃爍不跑位 |
-| 分頁移到新視窗 / 放回分頁 | 分配規則 | 搬移不斷線、焦點正確 |
-| 重新命名主機 | 存檔、重掃、搜尋、CLI、畫面 | 右鍵選單與視窗標題同步更新 |
-| 同時開啟多組連線 | 真實 TailRemote 網頁與 WebRTC（模擬主機） | 整項 |
-| 傳輸檔案視窗 | 畫面操作、假主機傳送測試 | 真實選檔、拖放、送到真實主機與下載進度 |
-| 焦點隔離與切分頁不卡鍵 | 雙 TailRemote 網頁壓力切換 1,500 次 | 整項 |
-| `Win` / `Alt+Tab` 攔截送遠端 | 真實網頁接收正確按鍵事件 | 本機無動作、遠端有反應 |
-| 連按兩下右 `Ctrl` 釋放 | 判斷邏輯 | 整項 |
-| macOS `Cmd+Tab` 等攔截 | 僅通過型別檢查 | 整項 |
-| 記憶視窗位置與多螢幕還原 | 位置計算邏輯 | 整項 |
-| 系統鑰匙圈存取碼 | 僅編譯；網頁自動填入已測 | 整項 |
-| Windows 單一執行檔 / 安裝檔 | 單一 exe 已編譯完成 | 實機啟動與運行 |
-| macOS `.app` / `.dmg` | 尚未產出 | 執行 `build-macos.sh` 驗證 |
-| 剪貼簿與拖放檔案 | 瀏覽器實測 TailRemote 網頁 | 桌面端內實傳一次 |
-| `trc list` / `open` / `send` | 假主機測試（含自簽憑證、登入與 2 GB 檔案） | 真實 Tailscale 清單、喚起視窗、鑰匙圈讀取 |
-
-</details>
+各項實機驗收的現況見上方「目前狀態」。
 
 <details>
 <summary><b>點此展開：自動化測試指令</b></summary>

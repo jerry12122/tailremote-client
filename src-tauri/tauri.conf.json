@@ -3,7 +3,7 @@
   "productName": "TailRemote Client",
   "mainBinaryName": "TailRemoteClient",
   "identifier": "dev.tailremote.client",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "build": { "frontendDist": "../ui/dist" },
   "app": {
     "windows": [],

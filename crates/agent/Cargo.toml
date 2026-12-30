@@ -1,6 +1,6 @@
 [package]
 name = "tailremoted"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "無畫面的受控端：讓 TailRemote Client 傳檔案、開終端機"
