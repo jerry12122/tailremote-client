@@ -6,7 +6,9 @@
  * cannot hold 60 fps, split them into a pipeline (see the old rk_vsync_enc).
  */
 #include "tr_encoder.h"
+#ifndef TAILREMOTE_PORTAL_MPP
 #include "kms.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +24,11 @@
 #include <rockchip/rk_mpi.h>
 
 #define NSRC 8
+
+#ifdef TAILREMOTE_PORTAL_MPP
+/* The compositor already hands out frames in their final orientation. */
+static int tr_kms_rotation(void) { return 0; }
+#endif
 
 typedef struct {
     tr_encoder_cfg_t cfg;
@@ -164,6 +171,14 @@ static int convert(mpp_t *m, const tr_frame_t *f) {
     int w = (int)(swap ? f->height : f->width);
     int h = (int)(swap ? f->width : f->height);
     rga_buffer_t src;
+
+#ifdef TAILREMOTE_PORTAL_MPP
+    /* PipeWire/wlroots buffers may be tiled (AFBC), offset or flipped, which RGA
+     * would read as garbage. Failing makes the host switch to shared memory. */
+    if (f->is_dmabuf && (f->drm_modifier != DRM_FORMAT_MOD_LINEAR || f->y_invert ||
+                         f->dmabuf_num_planes != 1 || f->dmabuf_plane_offsets[0] != 0))
+        return -1;
+#endif
 
     if (f->is_dmabuf) {
         int stride_px = (int)f->dmabuf_plane_strides[0] / 4;
