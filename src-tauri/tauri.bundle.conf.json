@@ -1,0 +1,11 @@
+{
+  "bundle": {
+    "resources": {
+      "../target/host/TailRemote/": "./",
+      "../target/release/trc.exe": "trc.exe"
+    },
+    "windows": {
+      "nsis": { "installMode": "perMachine", "installerHooks": "installer/hooks.nsh" }
+    }
+  }
+}

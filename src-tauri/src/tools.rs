@@ -127,6 +127,15 @@ pub async fn tool_mkdir(view: Webview, app: AppHandle, path: String) -> Result<(
     .await
 }
 
+/// 區網直連記下的憑證指紋。走 Tailscale 的主機沒有。
+#[tauri::command]
+pub async fn tool_fingerprint(view: Webview, app: AppHandle) -> Result<Option<String>> {
+    let id = host_of(&view)?;
+    let host = app.state::<AppState>().find(&id).ok_or("找不到這台主機")?;
+    let url = Url::parse(&host.url).map_err(|e| e.to_string())?;
+    Ok(trc_net::pins::pinned(&trc_net::authority(&url)))
+}
+
 /// 本機資料夾，格式和主機的清單一樣。
 #[tauri::command]
 pub async fn local_list(view: Webview, path: String) -> Result<Value> {

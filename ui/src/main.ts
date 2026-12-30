@@ -210,6 +210,7 @@ $('clear').onclick = () => {
 };
 refreshButton.onclick = () => void refresh();
 $('add').onclick = newHost;
+$('machine').onclick = () => void attempt(() => invoke('show_machine'));
 $('transfers').onclick = () => void showTransfers(shell.activeId() ?? null);
 watchDialogs((on) => void attempt(() => invoke('cover', { on })));
 

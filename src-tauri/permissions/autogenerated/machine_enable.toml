@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-machine-enable"
+description = "Enables the machine_enable command without any pre-configured scope."
+commands.allow = ["machine_enable"]
+
+[[permission]]
+identifier = "deny-machine-enable"
+description = "Denies the machine_enable command without any pre-configured scope."
+commands.deny = ["machine_enable"]

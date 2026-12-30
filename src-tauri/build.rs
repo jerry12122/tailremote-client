@@ -39,6 +39,12 @@ fn main() {
         "term_write",
         "term_resize",
         "term_close",
+        "tool_fingerprint",
+        "show_machine",
+        "machine_status",
+        "machine_enable",
+        "machine_apply",
+        "machine_disconnect",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("tauri build");
     embed_loader();

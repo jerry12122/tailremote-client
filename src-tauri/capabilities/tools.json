@@ -18,6 +18,7 @@
     "allow-term-read",
     "allow-term-write",
     "allow-term-resize",
-    "allow-term-close"
+    "allow-term-close",
+    "allow-tool-fingerprint"
   ]
 }

@@ -369,6 +369,8 @@ struct ScopedMutexLock {
 };
 } // namespace
 
+void closeUserHost() { stopUserHost(); }
+
 void wakeDisplay() {
     syncInputDesktop();
     SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);

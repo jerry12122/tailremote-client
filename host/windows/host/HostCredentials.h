@@ -15,6 +15,9 @@ constexpr size_t kMaxPasswordLength = 128;
 // Stores only a salted PBKDF2 hash. An empty password removes it and turns
 // terminal access off.
 bool setHostPassword(DirectConfig& cfg, std::string_view password, std::string* err = nullptr);
+// A second credential for agents, revocable without changing the password. Needs a
+// password first; changing the password revokes it. Returns the token, or "" on failure.
+std::string createAgentToken(DirectConfig& cfg);
 // The custom password when one is set, otherwise the generated passcode. Slow
 // by design with a password: do not call while holding a lock.
 bool credentialMatches(const DirectConfig& cfg, std::string_view candidate);

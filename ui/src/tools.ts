@@ -218,6 +218,11 @@ async function transfer(from: Pane) {
   }
 }
 
+// 第一次清單回來才登入、記指紋，所以過一下再問
+setTimeout(async () => {
+  const print = await invoke<string | null>('tool_fingerprint').catch(() => null);
+  if (print) $('status').title = `主機憑證指紋：${print}`, say(`憑證指紋 ${print.slice(0, 16)}…（滑鼠停在這裡看完整的）`);
+}, 1500);
 const local = new Pane(false);
 const remote = new Pane(true);
 local.other = remote;

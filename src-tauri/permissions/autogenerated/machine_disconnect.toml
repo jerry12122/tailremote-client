@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-machine-disconnect"
+description = "Enables the machine_disconnect command without any pre-configured scope."
+commands.allow = ["machine_disconnect"]
+
+[[permission]]
+identifier = "deny-machine-disconnect"
+description = "Denies the machine_disconnect command without any pre-configured scope."
+commands.deny = ["machine_disconnect"]

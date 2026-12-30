@@ -6,6 +6,7 @@
 - 區網直連改用 HTTPS（自簽憑證，TLS 1.2）。
 - 新增遠端 API：列目錄、讀寫檔案、執行指令、終端機（ConPTY），一律用登入使用者的身分。
 - 官方自動更新來源停用。
+- 併進 TailRemote Client：新增 `--background`（不顯示自己的系統匣圖示）、`--enable`、`--disable`；agent 專用權杖；`/api/disconnect`。產品安裝檔由 `src-tauri/installer/` 打包，這裡原本的安裝程式不再使用。
 
 ## 跟上游同步
 

@@ -47,6 +47,11 @@ pub fn check(authority: &str, der: &[u8]) -> bool {
     }
 }
 
+/// 記下的指紋，給畫面顯示、讓人和主機上的核對。
+pub fn pinned(authority: &str) -> Option<String> {
+    load().ok()?.remove(authority)
+}
+
 /// 給 WebView2：它給的是 PEM。
 pub fn check_pem(authority: &str, pem: &str) -> bool {
     let body: String = pem.lines().filter(|l| !l.starts_with("-----")).map(str::trim).collect();

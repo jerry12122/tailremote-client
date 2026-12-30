@@ -476,6 +476,12 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 std::string pwErr;
                 if (!setHostPassword(next, body.str("password"), &pwErr)) return replyError(res, pwErr, 400);
             }
+            std::string agentToken;
+            if (body["agentToken"].isString()) {
+                if (body.str("agentToken") != "create") next.agentTokenHash.clear();
+                else if ((agentToken = createAgentToken(next)).empty())
+                    return replyError(res, "Set a password before creating an agent token.", 400);
+            }
             if (body["allowFiles"].isBool()) next.allowFiles = body.boolean("allowFiles");
             if (body["allowTerminal"].isBool()) {
                 next.allowTerminal = body.boolean("allowTerminal");
@@ -487,7 +493,8 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 next.token = generateDirectToken(&tokErr);
                 if (next.token.empty()) return replyError(res, tokErr.empty() ? "Failed to generate random token" : tokErr, 500);
             }
-            const bool credentialChanged = next.token != prev.token || next.passwordHash != prev.passwordHash;
+            const bool credentialChanged = next.token != prev.token || next.passwordHash != prev.passwordHash ||
+                                           (!prev.agentTokenHash.empty() && next.agentTokenHash != prev.agentTokenHash);
             const bool revokeDirect = (!next.enabled && prev.enabled) || credentialChanged;
             std::string applyErr;
             bool applied = false;
@@ -508,9 +515,23 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 return replyError(res, applyErr.empty() ? "Could not apply Direct Network settings" : applyErr, 500);
             }
             std::lock_guard lock(mutex);
-            reply(res, directStatusDoc(directCfg, directError, true));
+            auto doc = directStatusDoc(directCfg, directError, true);
+            if (!agentToken.empty()) doc.root().set("agentToken", agentToken);
+            reply(res, std::move(doc));
         }
         // Release revoked Direct sessions after both locks.
+    });
+    // 立即中斷目前所有連線（本機操作）
+    server.Post("/api/disconnect", [&](const Req& r, Res& res){
+        if (!state.local(r)) return replyError(res, "Local access required.", 403);
+        std::vector<std::shared_ptr<Session>> closed;
+        {
+            std::lock_guard lock(mutex);
+            state.authSessions.clear();
+            for (auto& [id, active] : sessions) closed.push_back(std::move(active.session));
+            sessions.clear();
+        }
+        replyEmpty(res);
     });
     if (state.port == 0) state.port = server.bind_to_any_port("127.0.0.1");
     else if (!server.bind_to_port("127.0.0.1", state.port)) state.port = -1;

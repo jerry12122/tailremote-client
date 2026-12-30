@@ -167,20 +167,13 @@ Windows 下將 `trc.exe` 與 `TailRemoteClient.exe` 放在同一資料夾即可�
 - **結束代碼**：`0` 成功、`1` 執行失敗、`2` 指令語法錯誤。
 - **安全性**：需存取碼的主機僅從系統鑰匙圈讀取，不提供密碼參數（避免留存於 shell history），錯誤亦不自動重試（防觸發主機端 1 分鐘錯 5 次鎖定）。所有主機名與檔名一律以純文字處理，不經 shell 直譯並濾除控制字元。
 
-## 🖥️ 主機端（修改版）
+## 🖥️ 被控端（Windows，併在同一個程式）
 
-`host/` 是 [TailRemote](https://github.com/LewisOrton/tailremote) 的修改版（起點版本見 `host/UPSTREAM`，改了什麼見 `host/MODIFICATIONS.md`），目前只驗證過 Windows 編譯。遠端檔案與終端機只有這個版本的主機支援。
-
-安裝主機端後，在被控的電腦上設定（需在系統管理員終端機）：
-
-```bat
-tailremote direct password                 # 設定密碼（8 到 128 字元）
-tailremote direct allow files on           # 開放遠端檔案
-tailremote direct allow terminal on        # 開放終端機與 trc exec（必須先設密碼）
-tailremote direct on                       # 需要區網直連時才開（HTTPS、自簽憑證）
-```
+Windows 安裝版同時是控制端和被控端。裝完後按側邊欄的「這台電腦」（或系統匣圖示）：開啟被控、設密碼、開放檔案與終端機、建立 agent 權杖。「允許被控」預設關閉；開啟時會跳出系統管理員確認，之後開機自動啟動。
 
 區網直連時，控制端要勾選接受自簽憑證；第一次連線記下憑證指紋，之後指紋不同就拒絕。
+
+被控端程式是 [TailRemote](https://github.com/LewisOrton/tailremote) 的修改版，放在 `host/`（起點版本見 `host/UPSTREAM`，改了什麼見 `host/MODIFICATIONS.md`）。macOS 版只有控制端。
 
 ## 📄 授權
 
@@ -194,7 +187,7 @@ AGPL-3.0-only，全文見 `LICENSE`。把修改版給別人使用（包含讓他
 
 ```bat
 build-windows.bat            # 產出 dist\TailRemoteClient.exe 與 dist\trc.exe
-build-windows.bat installer  # 加建控制端 NSIS 安裝檔（不含 trc.exe）與主機端安裝檔（需 CMake、Python 3）
+build-windows.bat installer  # 單一安裝檔（控制端、被控端和 trc.exe；需 CMake、Python 3）
 ```
 
 ### macOS

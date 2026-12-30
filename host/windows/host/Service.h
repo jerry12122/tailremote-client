@@ -29,6 +29,7 @@ bool serviceManaged();
 ServiceChildExit lastServiceChildExit();
 int installService();
 int uninstallService();
+void closeUserHost();
 int startService();
 int requestStartService();
 ServiceStartResult ensureServiceRunning(bool allowElevation, const std::atomic_bool* cancel = nullptr);

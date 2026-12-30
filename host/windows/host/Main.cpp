@@ -363,9 +363,11 @@ void finishClosingPanelForQuit() {
     }
 }
 
+bool hideTray = false;
+
 LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
     if (taskbarCreatedMsg && msg == taskbarCreatedMsg) {
-        Shell_NotifyIconW(NIM_ADD, &icon);
+        if (!hideTray) Shell_NotifyIconW(NIM_ADD, &icon);
         return 0;
     }
     if (msg == msgStartupWarning) {
@@ -468,6 +470,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     auto cliArgs = tv::commandLineArgs();
     if (tv::isCliCommand(cliArgs)) return tv::runCli(cliArgs, true);
     std::wstring_view arg(args ? args : L"");
+    // 提權啟動（runas）和部分啟動器會在參數後面多補空格，不去掉就全部比對不到
+    while (!arg.empty() && arg.back() == L' ') arg.remove_suffix(1);
+    // 和控制端併在一起時：照常做系統匣行程的工作，但圖示由控制端提供
+    if (arg == L"--background") {
+        if (!tv::serviceManaged()) return 0;
+        hideTray = true;
+        arg = L"--tray";
+    }
+    // 控制端用提權方式開關「允許被控」
+    if (arg == L"--enable") return tv::installService();
+    if (arg == L"--disable") { tv::closeUserHost(); tv::removeFirewallRules(); return tv::uninstallService(); }
     if (arg == L"--service") return tv::runService();
     if (arg == L"--install-service") return tv::installService();
     if (arg == L"--uninstall-service") return tv::uninstallService();
@@ -534,7 +547,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     icon.hWnd = window; icon.uID = 1; icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     icon.uCallbackMessage = tray; icon.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(101));
     wcscpy_s(icon.szTip,L"TailRemote");
-    Shell_NotifyIconW(NIM_ADD, &icon);
+    if (!hideTray) Shell_NotifyIconW(NIM_ADD, &icon);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     int result = 0;
     std::thread host;

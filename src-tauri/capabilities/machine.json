@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "machine",
+  "description": "「這台電腦」視窗只能改本機的被控設定",
+  "local": true,
+  "webviews": [
+    "machine"
+  ],
+  "permissions": [
+    "allow-machine-status",
+    "allow-machine-enable",
+    "allow-machine-apply",
+    "allow-machine-disconnect"
+  ]
+}

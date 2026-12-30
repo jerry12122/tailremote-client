@@ -1,4 +1,5 @@
 #include "DirectNetwork.h"
+#include "HostCredentials.h"
 #include "I18n.h"
 #include "SettingsStore.h"
 #include "SmallContainers.h"
@@ -159,6 +160,7 @@ DirectConfig parseDirectConfig(JsonVal root, bool tailscaleInstalled) {
     if (sub.isObject()) {
         cfg.passwordHash = sub.str("passwordHash");
         cfg.passwordSalt = sub.str("passwordSalt");
+        cfg.agentTokenHash = sub.str("agentTokenHash");
         cfg.tlsKey = sub.str("tlsKey");
         cfg.tlsCert = sub.str("tlsCert");
         cfg.allowTerminal = sub.boolean("allowTerminal", false) && !cfg.passwordHash.empty();
@@ -189,6 +191,7 @@ bool saveDirectConfig(const DirectConfig& cfg, std::string* err) {
            .set("token", cfg.token)
            .set("passwordHash", cfg.passwordHash)
            .set("passwordSalt", cfg.passwordSalt)
+           .set("agentTokenHash", cfg.agentTokenHash)
            .set("tlsKey", cfg.tlsKey)
            .set("tlsCert", cfg.tlsCert)
            .set("allowTerminal", cfg.allowTerminal)
@@ -381,6 +384,11 @@ void writeDirectStatus(MutJsonVal payload, const DirectConfig& cfg, const std::s
     payload.set("hasPassword", !cfg.passwordHash.empty())
            .set("allowTerminal", cfg.allowTerminal)
            .set("allowFiles", cfg.allowFiles);
+    // includeToken 只有本機請求為真
+    if (includeToken) {
+        payload.set("hasAgentToken", !cfg.agentTokenHash.empty())
+               .set("fingerprint", tlsFingerprint(cfg));
+    }
     auto addresses = payload.addArr("addresses");
     std::vector<std::string> shareUrls;
     for (const auto& iface : ifaces) {

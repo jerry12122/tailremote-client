@@ -13,7 +13,7 @@ struct DirectConfig {
     uint16_t port = kDefaultPort;
     std::string token;
     // Custom password (salted PBKDF2, hex). Empty means the passcode above.
-    std::string passwordHash, passwordSalt;
+    std::string passwordHash, passwordSalt, agentTokenHash;
     // HTTPS identity (hex private scalar and DER certificate).
     std::string tlsKey, tlsCert;
     bool allowTerminal = false;

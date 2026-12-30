@@ -64,7 +64,7 @@ bool removeValue(const wchar_t* path, const wchar_t* field) {
 std::wstring loginCommand() {
     auto dir = executableDirectory();
     if (dir.empty()) return {};
-    return L"\"" + fs::join(dir, L"TailRemote.exe") + L"\" --tray";
+    return L"\"" + fs::join(dir, L"TailRemote.exe") + L"\" --background";
 }
 void markLoginItemConfigured() {
     auto hive = openActiveUserHive(KEY_SET_VALUE | KEY_CREATE_SUB_KEY);

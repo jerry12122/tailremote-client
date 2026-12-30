@@ -54,6 +54,7 @@ bool randomBytes(uint8_t* out, size_t len) {
 
 bool setHostPassword(DirectConfig& cfg, std::string_view password, std::string* err) {
     if (password.empty()) {
+        cfg.agentTokenHash.clear();
         cfg.passwordHash.clear();
         cfg.passwordSalt.clear();
         cfg.allowTerminal = false;
@@ -72,13 +73,24 @@ bool setHostPassword(DirectConfig& cfg, std::string_view password, std::string* 
     }
     cfg.passwordSalt = toHex(salt.data(), salt.size());
     cfg.passwordHash = std::move(hash);
+    cfg.agentTokenHash.clear();
     return true;
+}
+
+std::string createAgentToken(DirectConfig& cfg) {
+    uint8_t raw[24]{};
+    if (cfg.passwordHash.empty() || !randomBytes(raw, sizeof(raw))) return {};
+    auto token = toHex(raw, sizeof(raw));
+    cfg.agentTokenHash = derive(token, fromHex(cfg.passwordSalt));
+    return cfg.agentTokenHash.empty() ? std::string{} : token;
 }
 
 bool credentialMatches(const DirectConfig& cfg, std::string_view candidate) {
     if (cfg.passwordHash.empty()) return directTokenMatches(candidate, cfg.token);
     if (candidate.empty() || candidate.size() > kMaxPasswordLength) return false;
-    return constantTimeEqual(derive(candidate, fromHex(cfg.passwordSalt)), cfg.passwordHash);
+    const auto hash = derive(candidate, fromHex(cfg.passwordSalt));
+    return constantTimeEqual(hash, cfg.passwordHash) ||
+           (!cfg.agentTokenHash.empty() && constantTimeEqual(hash, cfg.agentTokenHash));
 }
 
 std::shared_ptr<tr_tls_identity_t> tlsIdentity(DirectConfig& cfg, bool& changed) {

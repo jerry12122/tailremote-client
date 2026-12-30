@@ -20,7 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # unstable：一個視窗放多個 WebView 要用
 # 不要的預設功能：Brotli 壓縮介面檔（檔案本來就很小）、執行期權限解析
-tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "unstable"] }
+tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "unstable", "tray-icon"] }
 tauri-plugin-single-instance = "2"
 tokio = { version = "1", features = ["time", "sync", "rt-multi-thread"] }
 url = "2"

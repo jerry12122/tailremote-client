@@ -5,6 +5,7 @@ mod commands;
 mod discovery;
 mod fatal;
 mod hub;
+mod machine;
 #[cfg(all(windows, target_env = "gnu"))]
 mod loader;
 mod native;
@@ -59,6 +60,12 @@ fn main() {
             tools::term_write,
             tools::term_resize,
             tools::term_close,
+            tools::tool_fingerprint,
+            machine::show_machine,
+            machine::machine_status,
+            machine::machine_enable,
+            machine::machine_apply,
+            machine::machine_disconnect,
             commands::snapshot,
             commands::refresh,
             commands::add_host,
@@ -93,14 +100,21 @@ fn main() {
             handle.set_menu(hub::app_menu(&handle)?)?;
             let files = transfers::queue(handle.clone()).map_err(std::io::Error::other)?;
             let label = requested(std::env::args_os().filter_map(|a| a.into_string().ok()));
+            // 開機時由安裝程式設的啟動項帶 --hidden：只出現系統匣圖示
+            let quiet = std::env::args_os().any(|a| a == "--hidden") && machine::installed();
+            if machine::installed() {
+                tray(&handle)?;
+                machine::start_engine();
+            }
             app.manage(tools::Tools::default());
-            app.manage(AppState::load(dir, capture::start(&handle), files, label.is_none())?);
+            app.manage(AppState::load(dir, capture::start(&handle), files, label.is_none() && !quiet)?);
             // 先開始找主機，再建立視窗：WebView 啟動的時間不會白等
             tauri::async_runtime::spawn(discovery::run(handle.clone()));
             tauri::async_runtime::spawn(probe::run(handle.clone()));
             tauri::async_runtime::spawn(transfers::publish(handle.clone()));
             match label {
                 Some(label) => drop(tauri::async_runtime::spawn(open_requested(handle, label))),
+                None if quiet => {}
                 None => hub::show(&handle)?,
             }
             Ok(())
@@ -108,6 +122,12 @@ fn main() {
         .build(tauri::generate_context!());
     match result {
         Ok(app) => app.run(|_app, _event| {
+            // 併了主機元件的版本常駐在系統匣：關掉視窗不結束程式
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &_event {
+                if machine::installed() {
+                    api.prevent_exit();
+                }
+            }
             // 只開著獨立視窗時，按 Dock 圖示要能叫出主視窗
             #[cfg(target_os = "macos")]
             if matches!(_event, tauri::RunEvent::Reopen { .. }) && _app.get_window(hub::MAIN).is_none() {
@@ -117,6 +137,30 @@ fn main() {
         }),
         Err(e) => fatal::exit(&format!("TailRemote 無法啟動：{e}")),
     }
+}
+
+fn tray(app: &AppHandle) -> tauri::Result<()> {
+    use tauri::{
+        menu::{Menu, MenuItem},
+        tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
+    };
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let menu = Menu::with_items(app, &[&item("tray-open", "開啟 TailRemote")?, &item("tray-machine", "這台電腦…")?, &item("tray-quit", "結束")?])?;
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("TailRemote")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } = event {
+                let app = tray.app_handle().clone();
+                tauri::async_runtime::spawn(async move { drop(hub::show(&app)) });
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
 }
 
 /// 指令列用 `--open=視窗代號` 請我們開一台主機。別的程式也能帶參數進來，所以格式不對就當作沒有。

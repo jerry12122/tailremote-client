@@ -31,6 +31,7 @@
     "allow-transfer-summary",
     "allow-send-files",
     "allow-open-accessibility-settings",
-    "allow-show-tools"
+    "allow-show-tools",
+    "allow-show-machine"
   ]
 }

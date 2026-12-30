@@ -101,6 +101,18 @@ pub fn popup(window: &Window, menu: &Menu<tauri::Wry>, x: f64, y: f64) -> tauri:
 pub fn menu_event(app: &AppHandle, id: &str) {
     let focused = app.get_window(MAIN).is_some_and(|w| w.is_focused().unwrap_or(false));
     match id {
+        // 開視窗要離開選單事件的執行緒，不然會卡住
+        "tray-open" | "tray-machine" => {
+            let (app, open) = (app.clone(), id == "tray-open");
+            tauri::async_runtime::spawn(async move {
+                if open {
+                    drop(show(&app));
+                } else {
+                    drop(crate::machine::show(&app));
+                }
+            });
+        }
+        "tray-quit" => app.exit(0),
         #[cfg(target_os = "macos")]
         "quit" => {
             let app = app.clone();

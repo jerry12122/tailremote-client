@@ -1,3 +1,4 @@
+#include "HostCredentials.h"
 #include "DirectNetwork.h"
 #include "mdns/DirectMdns.h"
 #include "SettingsStore.h"
@@ -403,6 +404,19 @@ int main() {
         CHECK(explicitTrueWithTS.enabled);
         CHECK(explicitTrueWithTS.port == 8444);
         CHECK(explicitTrueWithTS.token == "B4M7N9");
+    }
+
+    {
+        DirectConfig cfg;
+        CHECK(createAgentToken(cfg).empty()); // 沒有密碼不給權杖
+        CHECK(setHostPassword(cfg, "correct horse"));
+        const auto token = createAgentToken(cfg);
+        CHECK(token.size() == 48 && credentialMatches(cfg, token) && credentialMatches(cfg, "correct horse"));
+        cfg.agentTokenHash.clear();
+        CHECK(!credentialMatches(cfg, token));
+        const auto second = createAgentToken(cfg);
+        CHECK(setHostPassword(cfg, "another password"));
+        CHECK(!credentialMatches(cfg, second));
     }
 
     std::puts("test_direct_network: ALL PASSED");
