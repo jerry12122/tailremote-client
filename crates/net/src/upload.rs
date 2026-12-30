@@ -60,7 +60,7 @@ impl Error {
         match self {
             Self::Unreachable => format!("連不上 {host}"),
             Self::Certificate => format!("{host} 的憑證無法驗證。確定是自己的主機的話，在主機設定裡接受它的憑證"),
-            Self::CodeNeeded => format!("{host} 需要密碼。在主機設定裡存好，再試一次"),
+            Self::CodeNeeded => format!("{host} 需要密碼。在主機設定裡存好（或連線時勾「記住密碼」），再試一次"),
             Self::CodeWrong => format!("{host} 不接受存好的密碼，請在主機設定裡更新"),
             Self::Wait(s) => format!("{host} 收到太多次錯誤的密碼，請等 {s} 秒再試"),
             Self::Refused(status, why) => format!("{host} 不收這個要求（{status}）{why}"),

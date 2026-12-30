@@ -17,7 +17,7 @@ async fn connect(query: &str) -> Result<(Remote, Host)> {
         .has_credential
         .then(|| secrets::get(&host.id))
         .flatten()
-        .ok_or(format!("{name} 還沒有存密碼。在 TailRemote 桌面程式的主機設定裡存一次"))?;
+        .ok_or(format!("{name} 還沒有存密碼。在 TailRemote 桌面程式的主機設定裡存好（或連線時勾「記住密碼」）"))?;
     let url = Url::parse(&host.url).map_err(|e| e.to_string())?;
     let dialer = Arc::new(Dialer::new().map_err(|e| e.to_string())?);
     let remote = Remote::new(dialer, url, host.prefs.allow_invalid_cert);
