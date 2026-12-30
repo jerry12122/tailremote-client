@@ -1,0 +1,20 @@
+[package]
+name = "trc-cli"
+version = "0.5.0"
+edition = "2021"
+description = "TailRemote Client 的指令列"
+
+[[bin]]
+name = "trc"
+path = "src/main.rs"
+
+[dependencies]
+trc-core = { path = "../core" }
+trc-net = { path = "../net" }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "time"] }
+unicode-width = "0.2"
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Console"] }

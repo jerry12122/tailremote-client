@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-place-host"
+description = "Enables the place_host command without any pre-configured scope."
+commands.allow = ["place_host"]
+
+[[permission]]
+identifier = "deny-place-host"
+description = "Denies the place_host command without any pre-configured scope."
+commands.deny = ["place_host"]

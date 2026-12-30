@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transfer-summary"
+description = "Enables the transfer_summary command without any pre-configured scope."
+commands.allow = ["transfer_summary"]
+
+[[permission]]
+identifier = "deny-transfer-summary"
+description = "Denies the transfer_summary command without any pre-configured scope."
+commands.deny = ["transfer_summary"]

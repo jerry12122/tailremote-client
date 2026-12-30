@@ -1,0 +1,47 @@
+[package]
+name = "tailremote-client"
+version = "0.5.0"
+edition = "2021"
+description = "TailRemote 桌面控制端"
+
+[features]
+# 正式版從執行檔裡讀介面檔案，不連開發伺服器
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+trc-core = { path = "../crates/core" }
+trc-net = { path = "../crates/net" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# unstable：一個視窗放多個 WebView 要用
+# 不要的預設功能：Brotli 壓縮介面檔（檔案本來就很小）、執行期權限解析
+tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "unstable"] }
+tauri-plugin-single-instance = "2"
+tokio = { version = "1", features = ["time", "sync", "rt-multi-thread"] }
+url = "2"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+rfd = { version = "0.17", default-features = false, features = ["common-controls-v6"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+core-graphics = "0.25"

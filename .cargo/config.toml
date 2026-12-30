@@ -1,0 +1,3 @@
+# 把 C 執行階段包進 exe，別台電腦不用另外裝 VC++ Runtime
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,33 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, bundles: nsis }
+          - { os: macos-latest, bundles: "app,dmg" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - run: cargo test --locked -p trc-core -p trc-net -p trc-cli
+      - run: cargo build --release --locked -p trc-cli
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: cargo tauri build --bundles ${{ matrix.bundles }}
+        working-directory: src-tauri
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tailremote-client-${{ matrix.os }}
+          path: |
+            target/release/tailremote-client.exe
+            target/release/TailRemoteClient.exe
+            target/release/trc
+            target/release/trc.exe
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/dmg/*.dmg

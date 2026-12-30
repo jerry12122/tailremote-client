@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>傳輸檔案</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="send">
+    <svg hidden>
+      <symbol id="i-up" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M8 11V5.25M5.5 7.5 8 5l2.5 2.5" /></symbol>
+      <symbol id="i-down" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M8 5v5.75M5.5 8.5 8 11l2.5-2.5" /></symbol>
+      <symbol id="i-done" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="m5.25 8.25 2 2 3.5-4" /></symbol>
+      <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.4 14.2 13H1.8Z" /><path d="M8 6.4v3" /><circle cx="8" cy="11" r=".75" class="solid" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M5 8h6" /></symbol>
+      <symbol id="i-close" viewBox="0 0 16 16"><path d="m4.75 4.75 6.5 6.5m0-6.5-6.5 6.5" /></symbol>
+      <symbol id="i-retry" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.67" /><path d="M13.25 2.25v2.9h-2.9" /></symbol>
+      <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 4.25a1 1 0 0 1 1-1h3.1l1.5 1.75h5.9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1Z" /></symbol>
+    </svg>
+    <form id="form">
+      <label for="host">傳送到</label><select id="host"></select>
+      <label for="to">存放位置</label>
+      <select id="to">
+        <option value="downloads">下載項目</option>
+        <option value="desktop">桌面</option>
+        <option value="clipboard">剪貼簿</option>
+      </select>
+      <div><button id="files" class="btn main" type="button">加入檔案…</button><button id="folder" class="btn" type="button">加入資料夾…</button></div>
+      <p id="error" class="error col-start-2" role="alert" hidden></p>
+    </form>
+    <main id="drop">
+      <div id="empty"></div>
+      <div id="jobs" role="list" aria-label="傳輸清單" hidden></div>
+    </main>
+    <footer class="flex items-center gap-2"><span id="footer" class="min-w-0 flex-1 truncate" aria-live="polite"></span><button id="clear" class="btn" type="button" title="從清單移除已經結束的項目，檔案不受影響" hidden>清除已結束的</button></footer>
+    <script src="transfers.js"></script>
+  </body>
+</html>

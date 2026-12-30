@@ -1,0 +1,246 @@
+//! `trc`：不用打開桌面程式也能列出主機、開遠端視窗、送檔案。
+mod args;
+mod launch;
+mod text;
+
+use args::Command;
+use std::{
+    env, fs,
+    io::{self, IsTerminal, Write},
+    path::PathBuf,
+    process::ExitCode,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use text::{clean, pad, size, width};
+use trc_core::{
+    hosts::{lookup, window_label, Host, HostsFile},
+    store,
+};
+use trc_net::{
+    secrets,
+    tailnet::{scan, ScanError},
+    upload::{Destination, Error, Uploader},
+    Dialer, Health, Prober,
+};
+use url::Url;
+
+const HELP: &str = "\
+TailRemote 指令列
+
+  trc list                      列出主機和狀態
+  trc open <主機>               開啟遠端視窗
+  trc send <主機> <檔案>...     把檔案送到主機的「下載」
+
+選項
+  list --json                   輸出 JSON，給腳本用
+  send --to <位置>              downloads、desktop 或 clipboard
+
+<主機> 可以是名稱、Tailscale 名稱、IP 或網址，要完整。
+新增主機、存取碼和憑證設定都在 TailRemote 桌面程式裡。
+";
+
+type Result<T> = std::result::Result<T, String>;
+
+fn main() -> ExitCode {
+    let command = match args::parse(env::args_os().skip(1)) {
+        Ok(command) => command,
+        Err(e) => {
+            eprintln!("{}\n用 trc help 看用法。", clean(&e));
+            return ExitCode::from(2);
+        }
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("無法啟動");
+    match runtime.block_on(run(command)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run(command: Command) -> Result<()> {
+    match command {
+        Command::Help => print(HELP),
+        Command::Version => print(concat!("trc ", env!("CARGO_PKG_VERSION"), "\n")),
+        Command::List { json } => list(json).await,
+        Command::Open { host } => {
+            let host = find(&host).await?;
+            launch::open(&window_label(&host.id))?;
+            print(&format!("正在開啟 {}\n", clean(&host.name)))
+        }
+        Command::Send { host, files, to } => send(&host, files, to).await,
+    }
+}
+
+/// `trc list | head` 提早關掉管線不是錯誤。
+fn print(text: &str) -> Result<()> {
+    match io::stdout().lock().write_all(text.as_bytes()) {
+        Err(e) if e.kind() != io::ErrorKind::BrokenPipe => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// 主機清單，以及讀不到 Tailscale 時的說明。
+async fn hosts() -> Result<(Vec<Host>, Option<String>)> {
+    let file = env::home_dir().ok_or("找不到你的使用者資料夾")?.join(".tailremote-client").join("hosts.json");
+    let saved: HostsFile = store::read(&file).map_err(|e| format!("無法讀取 {}：{e}", file.display()))?;
+    let (peers, note) = match scan().await {
+        Ok(peers) => (peers, None),
+        Err(ScanError::Missing) => (Vec::new(), Some("沒有找到 Tailscale，只列出手動新增的主機。".into())),
+        Err(ScanError::NotRunning(s)) => (Vec::new(), Some(format!("Tailscale 沒有連線（{}），只列出手動新增的主機。", clean(&s)))),
+        Err(ScanError::Failed(s)) => (Vec::new(), Some(format!("無法讀取 Tailscale 清單：{}", clean(&s)))),
+    };
+    Ok((saved.merge(&peers), note))
+}
+
+async fn find(query: &str) -> Result<Host> {
+    let (all, note) = hosts().await?;
+    lookup(&all, query).cloned().map_err(|found| {
+        if found.is_empty() {
+            let note = note.map(|n| format!("\n{n}")).unwrap_or_default();
+            return format!("找不到 {}，用 trc list 看有哪些主機。{note}", clean(query));
+        }
+        let list: String = found.iter().map(|h| format!("\n  {}  {}", clean(&h.name), clean(&h.url))).collect();
+        format!("有 {} 台符合 {}，請改用網址：{list}", found.len(), clean(query))
+    })
+}
+
+async fn list(json: bool) -> Result<()> {
+    let (all, note) = hosts().await?;
+    let prober = Arc::new(Prober::new().map_err(|e| e.to_string())?);
+    let checks: Vec<_> = all
+        .iter()
+        .map(|host| {
+            let (prober, url, accept) = (prober.clone(), Url::parse(&host.url), host.prefs.allow_invalid_cert);
+            tokio::spawn(async move {
+                match url {
+                    Ok(url) => prober.check(&url, accept, Duration::from_secs(2)).await,
+                    Err(_) => Health::Offline,
+                }
+            })
+        })
+        .collect();
+    let mut rows = Vec::new();
+    for (host, check) in all.iter().zip(checks) {
+        rows.push((host, check.await.unwrap_or(Health::Offline)));
+    }
+    if let Some(note) = note {
+        eprintln!("{note}");
+    }
+    if json {
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|(h, health)| {
+                serde_json::json!({ "name": h.name, "url": h.url, "status": health, "source": if h.manual { "manual" } else { "tailscale" } })
+            })
+            .collect();
+        return print(&format!("{}\n", serde_json::to_string_pretty(&rows).map_err(|e| e.to_string())?));
+    }
+    if rows.is_empty() {
+        return print("還沒有主機。\n");
+    }
+    let names: Vec<String> = rows.iter().map(|(h, _)| clean(&h.name)).collect();
+    let column = names.iter().map(|n| width(n)).max().unwrap_or(0).clamp(4, 32);
+    let mut out = format!("{}  狀態      位址\n", pad("主機", column));
+    for ((host, health), name) in rows.iter().zip(&names) {
+        let status = match health {
+            Health::Online => "在線",
+            Health::BadCert => "憑證問題",
+            _ => "離線",
+        };
+        out.push_str(&format!("{}  {}  {}\n", pad(name, column), pad(status, 8), clean(host.url.trim_end_matches('/'))));
+    }
+    print(&out)
+}
+
+async fn send(query: &str, files: Vec<PathBuf>, to: Destination) -> Result<()> {
+    // 先確認每個檔案都送得出去，不要送到一半才失敗
+    let mut total = 0;
+    for file in &files {
+        let shown = clean(&file.to_string_lossy());
+        let info = fs::metadata(file).map_err(|e| match e.kind() {
+            io::ErrorKind::NotFound => format!("找不到檔案：{shown}"),
+            _ => format!("無法讀取 {shown}：{e}"),
+        })?;
+        if !info.is_file() || file.file_name().is_none() {
+            return Err(format!("{shown} 不是檔案，資料夾請先壓縮"));
+        }
+        fs::File::open(file).map_err(|e| format!("無法讀取 {shown}：{e}"))?;
+        total += info.len();
+    }
+    let host = find(query).await?;
+    let name = clean(&host.name);
+    let url = Url::parse(&host.url).map_err(|e| e.to_string())?;
+    let explain = |e: Error| clean(&e.explain(&name));
+
+    let dialer = Dialer::new().map_err(|e| e.to_string())?;
+    let mut up = Uploader::new(&dialer, &url, host.prefs.allow_invalid_cert, to);
+    if host.prefs.has_credential {
+        let code = secrets::get(&host.id).ok_or(format!("系統鑰匙圈裡讀不到 {name} 的存取碼，請在 TailRemote 桌面程式的主機設定裡重新存一次"))?;
+        up.login(&code).await.map_err(explain)?;
+    }
+    let mut progress = Progress::new(total);
+    let mut stored = Vec::new();
+    for (i, file) in files.iter().enumerate() {
+        let shown = clean(&file.file_name().unwrap_or_default().to_string_lossy());
+        let result = up.file(file, |sent| progress.show(&shown, sent)).await;
+        progress.clear();
+        match result {
+            Ok(path) => {
+                progress.before += fs::metadata(file).map_or(0, |m| m.len());
+                // 主機遇到同名檔案會改名，所以說出實際的名字
+                let saved = clean(path.rsplit(['/', '\\']).next().unwrap_or_default());
+                print(&if saved == shown { format!("已送出 {shown}\n") } else { format!("已送出 {shown}，在主機上叫 {saved}\n") })?;
+                stored.push(path);
+            }
+            Err(e) => {
+                let left = files.len() - i;
+                let rest = if files.len() > 1 { format!("\n有 {left} 個檔案沒有送到。") } else { String::new() };
+                return Err(format!("{shown} 沒有送到：{}{rest}", explain(e)));
+            }
+        }
+    }
+    match to {
+        Destination::Clipboard => {
+            up.put_on_clipboard(&stored).await.map_err(|e| format!("檔案到了，但放不進遠端的剪貼簿：{}", explain(e)))?;
+            print(&format!("已放進 {name} 的剪貼簿，在那邊貼上就好\n"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// 在終端機裡才顯示進度，寫進檔案或管線時不出現。
+struct Progress {
+    total: u64,
+    /// 前面的檔案加起來的大小
+    before: u64,
+    last: Option<Instant>,
+    started: Instant,
+    on: bool,
+}
+
+impl Progress {
+    fn new(total: u64) -> Self {
+        Self { total, before: 0, last: None, started: Instant::now(), on: io::stderr().is_terminal() }
+    }
+
+    fn show(&mut self, name: &str, sent: u64) {
+        let now = Instant::now();
+        // 很快就送完的小檔案不用閃一下進度
+        if !self.on || now - self.started < Duration::from_millis(300) || self.last.is_some_and(|t| now - t < Duration::from_millis(200)) {
+            return;
+        }
+        self.last = Some(now);
+        let done = self.before + sent;
+        let percent = done.saturating_mul(100).checked_div(self.total).unwrap_or(100).min(100);
+        eprint!("\r{}  {percent:>3}%  {}", pad(name, 32), pad(&format!("{} / {}", size(done), size(self.total)), 24));
+    }
+
+    fn clear(&mut self) {
+        if self.on && self.last.take().is_some() {
+            eprint!("\r{}\r", " ".repeat(64));
+        }
+    }
+}

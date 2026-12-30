@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TailRemote</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg hidden>
+      <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3.25 3.25" /></symbol>
+      <symbol id="i-clear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" class="solid" /><path d="m5.75 5.75 4.5 4.5m0-4.5-4.5 4.5" class="cut" /></symbol>
+      <symbol id="i-add" viewBox="0 0 16 16"><path d="M8 2.75v10.5M2.75 8h10.5" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.67" /><path d="M13.25 2.25v2.9h-2.9" /></symbol>
+      <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M8 7.4v3.5" /><circle cx="8" cy="5.1" r=".85" class="solid" /></symbol>
+      <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.4 14.2 13H1.8Z" /><path d="M8 6.4v3" /><circle cx="8" cy="11" r=".75" class="solid" /></symbol>
+      <symbol id="i-host" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.5" /><path d="M5.5 13.75h5" /></symbol>
+      <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" /><path d="M6 2.75v10.5M3.6 5.5h.6M3.6 7.5h.6" /></symbol>
+      <symbol id="i-transfer" viewBox="0 0 16 16"><path d="M5 13V3M2.25 5.75 5 3l2.75 2.75M11 3v10M8.25 10.25 11 13l2.75-2.75" /></symbol>
+      <symbol id="i-close" viewBox="0 0 16 16"><path d="m4.75 4.75 6.5 6.5m0-6.5-6.5 6.5" /></symbol>
+      <symbol id="s-online" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" class="solid" /></symbol>
+      <symbol id="s-offline" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.75" /></symbol>
+      <symbol id="s-checking" viewBox="0 0 12 12"><path d="M6 1.75A4.25 4.25 0 1 1 1.75 6" /></symbol>
+      <symbol id="s-badCert" viewBox="0 0 12 12"><path d="M6 1.4 11.2 10.6H.8Z" class="solid" /><path d="M6 4.9v2.4M6 8.9v.05" class="cut" /></symbol>
+    </svg>
+
+    <aside id="sidebar" aria-label="主機列表">
+    <header>
+      <div class="search">
+        <svg class="icon"><use href="#i-search" /></svg>
+        <input id="filter" type="text" role="searchbox" placeholder="搜尋主機" aria-label="搜尋主機" autocomplete="off" spellcheck="false" />
+        <button id="clear" type="button" title="清除搜尋文字" aria-label="清除搜尋文字" hidden><svg class="icon"><use href="#i-clear" /></svg></button>
+      </div>
+      <button id="refresh" class="tool" type="button" title="重新檢查所有主機" aria-label="重新整理"><svg class="icon"><use href="#i-refresh" /></svg></button>
+      <button id="add" class="tool" type="button" title="手動新增主機" aria-label="新增主機"><svg class="icon"><use href="#i-add" /></svg></button>
+    </header>
+    <div id="notices"></div>
+    <div id="hosts">
+      <div id="skeleton" role="status" aria-label="正在讀取主機"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="empty" hidden></div>
+      <div id="list" role="grid" aria-label="主機" hidden>
+        <h2 id="h-manual" hidden>手動新增</h2>
+        <div id="manual" role="rowgroup" aria-labelledby="h-manual"></div>
+        <h2 id="h-tailnet" hidden>Tailscale</h2>
+        <div id="tailnet" role="rowgroup" aria-labelledby="h-tailnet"></div>
+      </div>
+    </div>
+    <footer id="footer" aria-live="polite"></footer>
+    </aside>
+    <div id="divider" role="separator" aria-orientation="vertical" aria-label="側邊欄寬度" aria-controls="sidebar" tabindex="0"></div>
+    <main>
+      <header id="bar">
+        <button id="toggle" class="tool" type="button" aria-controls="sidebar"><svg class="icon"><use href="#i-sidebar" /></svg></button>
+        <div id="tabs" role="tablist" aria-label="開啟的主機"></div>
+        <button id="transfers" class="tool" type="button"><svg class="icon"><use href="#i-transfer" /></svg><span class="words">傳輸檔案</span><span id="count" hidden></span><progress id="total" max="1" hidden></progress></button>
+      </header>
+      <div id="stage" role="tabpanel"></div>
+    </main>
+
+    <template id="row">
+      <div class="row" role="row" tabindex="-1" aria-selected="false">
+        <svg class="status" aria-hidden="true"><use /></svg>
+        <div class="text" role="gridcell"><div class="name"></div><div class="sub"></div></div>
+        <div role="gridcell"><button class="tool info" type="button" tabindex="-1"><svg class="icon"><use href="#i-info" /></svg></button></div>
+      </div>
+    </template>
+    <template id="tab">
+      <div class="tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="stage">
+        <svg class="icon" aria-hidden="true"><use /></svg><span class="label"></span>
+        <button type="button" tabindex="-1" title="關閉分頁"><svg class="icon"><use href="#i-close" /></svg></button>
+      </div>
+    </template>
+    <dialog id="sheet"></dialog>
+    <dialog id="alert" role="alertdialog"></dialog>
+    <script src="main.js"></script>
+  </body>
+</html>

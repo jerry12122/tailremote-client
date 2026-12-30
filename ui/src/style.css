@@ -1,0 +1,253 @@
+@import "tailwindcss" source("./");
+
+/* 顏色和字級依 Apple Human Interface Guidelines 的 Color、Typography。
+   小字和狀態圖示用「提高對比」那一組系統色，白底上才夠清楚。 */
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --bg: #fff;
+    --sheet: #fff;
+    --bar: #f5f5f7;
+    --text: rgb(0 0 0 / 0.88);
+    --text2: #636366;
+    --line: rgb(0 0 0 / 0.1);
+    --field: #fff;
+    --field-line: rgb(0 0 0 / 0.46);
+    --fill: rgb(0 0 0 / 0.06);
+    --press: rgb(0 0 0 / 0.12);
+    --selected: rgb(0 0 0 / 0.11);
+    --accent: rgb(30 110 244);
+    --accent-press: rgb(20 88 205);
+    --accent-text: rgb(20 88 205);
+    --accent-bar: rgb(30 110 244);
+    --tab: #fff;
+    --green: rgb(0 137 50);
+    --orange: rgb(178 72 0);
+    --red: rgb(215 0 30);
+    --notice: #fff4e5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1e;
+      --sheet: #2c2c2e;
+      --bar: #28282a;
+      --text: rgb(255 255 255 / 0.92);
+      --text2: #aeaeb2;
+      --line: rgb(255 255 255 / 0.12);
+      --field: rgb(255 255 255 / 0.06);
+      --field-line: rgb(255 255 255 / 0.42);
+      --fill: rgb(255 255 255 / 0.09);
+      --press: rgb(255 255 255 / 0.17);
+      --selected: rgb(255 255 255 / 0.14);
+      --accent-text: rgb(92 184 255);
+      --accent-bar: rgb(92 184 255);
+      --tab: #48484a;
+      --green: rgb(48 209 88);
+      --orange: rgb(255 160 86);
+      --red: rgb(255 140 143);
+      --notice: #3a2e1f;
+    }
+  }
+  @media (prefers-contrast: more) {
+    :root { --text: #000; --text2: #3a3a3c; --line: rgb(0 0 0 / 0.5); --field-line: #000; --accent: rgb(0 74 184); --accent-text: rgb(0 74 184); }
+  }
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    :root { --text: #fff; --text2: #dcdce0; --line: rgb(255 255 255 / 0.55); --field-line: #fff; --accent-text: rgb(140 205 255); }
+  }
+
+  body {
+    @apply flex h-screen overflow-hidden select-none;
+    font: 13px/16px -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  button { cursor: default; }
+  [hidden] { display: none !important; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+  .icon { @apply size-4; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .solid { fill: currentColor; stroke: none; }
+  .cut { stroke: var(--cut, var(--bg)); }
+}
+
+@layer components {
+  header { @apply flex h-11 shrink-0 items-center gap-1 px-2; background: var(--bar); border-bottom: 1px solid var(--line); }
+  .search { @apply relative mr-1 min-w-0 flex-1; color: var(--text2); }
+  .search > .icon { @apply pointer-events-none absolute top-1.5 left-2; }
+  .search button { @apply absolute top-0 right-0 grid size-7 place-items-center rounded-md; --cut: var(--bar); }
+  header .search input { @apply pr-7 pl-7.5; }
+  input:not([type="checkbox"]) {
+    @apply h-7 w-full rounded-md px-2;
+    background: var(--field);
+    border: 1px solid var(--field-line);
+    color: var(--text);
+  }
+  input::placeholder { color: var(--text2); opacity: 1; }
+  input:not([type="checkbox"]):focus { outline: 2px solid var(--accent-text); outline-offset: -1px; }
+  input[aria-invalid="true"] { border-color: var(--red); }
+
+  .tool { @apply grid size-7 shrink-0 place-items-center rounded-md; color: var(--text2); }
+  .tool:hover { background: var(--fill); }
+  .tool:active { background: var(--press); }
+
+  /* 骨架：側邊欄、分隔線、分頁列，剩下的位置給遠端畫面 */
+  #sidebar { @apply flex shrink-0 flex-col; }
+  #hosts { @apply relative min-h-0 flex-1 overflow-y-auto; }
+  #divider { @apply relative w-px shrink-0; background: var(--line); cursor: col-resize; }
+  /* 線只有 1 像素，但抓得到的範圍要夠寬。右邊會被遠端畫面蓋住，所以往左邊放 */
+  #divider::after { content: ""; @apply absolute inset-y-0 -left-1.5 w-2; }
+  #divider:focus-visible { outline-offset: 0; }
+  main { @apply flex min-w-0 flex-1 flex-col overflow-hidden; container-type: inline-size; }
+  @container (width < 200px) { #stage > * { display: none; } }
+  #bar { @apply pr-2 pl-1.5; }
+  #tabs { @apply flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto px-0.5; scrollbar-width: none; }
+  .tab { @apply flex h-7 min-w-24 max-w-52 flex-[0_1_13rem] items-center gap-1.5 rounded-md pr-1 pl-2; color: var(--text2); }
+  .tab .icon { @apply size-3.5 shrink-0; }
+  .tab .label { @apply min-w-0 flex-1 truncate; }
+  .tab button { @apply grid size-5 shrink-0 place-items-center rounded; }
+  .tab button { opacity: 0; }
+  .tab:hover button, .tab[aria-selected="true"] button { opacity: 1; }
+  .tab:hover { background: var(--fill); }
+  .tab button:hover { background: var(--press); }
+  .tab[aria-selected="true"] { background: var(--tab); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.08); }
+  .tab:focus-visible { outline-offset: -1px; }
+  .tab[data-status="connecting"] > .icon { animation: spin 0.9s linear infinite; }
+  .tab[data-status="failed"] > .icon { color: var(--orange); }
+  #transfers { @apply relative ml-1 flex w-auto min-w-7 items-center justify-center gap-1 px-1.5; }
+  .words { @apply max-[760px]:hidden; }
+  #count { @apply text-[11px]/[14px] font-semibold tabular-nums; color: var(--accent-text); }
+  #count.failed { color: var(--red); }
+  #total { @apply absolute inset-x-1 bottom-0 w-auto; }
+  #stage { @apply mx-auto flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-1.5 p-6 text-center; color: var(--text2); }
+
+  progress { @apply h-1 w-full appearance-none overflow-hidden rounded-full border-0; background: var(--press); }
+  progress::-webkit-progress-bar { background: var(--press); }
+  progress::-webkit-progress-value { background: var(--accent-bar); }
+
+  h2 { @apply px-3 pt-3 pb-1 text-[11px]/[14px] font-semibold; color: var(--text2); }
+  [role="rowgroup"] { @apply px-1.5; }
+  .row {
+    @apply flex h-11 items-center gap-2.5 rounded-md pr-1.5 pl-2;
+    content-visibility: auto;
+    contain-intrinsic-height: 44px;
+  }
+  .row:focus-visible { outline-offset: -2px; }
+  .row .status { @apply size-3 shrink-0; }
+  .row .text { @apply min-w-0 flex-1; }
+  .name { @apply truncate font-medium; }
+  .sub { @apply truncate text-xs/[15px]; color: var(--text2); }
+  .info { @apply opacity-0; }
+  /* 側邊欄窄，按鈕沒出現時把位置讓給名稱 */
+  .row:not(:hover, [aria-selected="true"]) > :last-child:not(:focus-within) { @apply w-0 overflow-hidden; }
+  .row:hover .info, .row[aria-selected="true"] .info, .info:focus-visible { @apply opacity-100; }
+  .row:hover { background: var(--fill); }
+  .row[aria-selected="true"] { background: var(--selected); --cut: #ddd; }
+  .row.drop { background: var(--fill); outline: 2px solid var(--accent-text); outline-offset: -2px; }
+  [data-health="online"] .status { color: var(--green); }
+  [data-health="offline"] .status, [data-health="checking"] .status { color: var(--text2); }
+  [data-health="badCert"] .status { color: var(--orange); }
+  [data-health="checking"] .status, .opening .status, .spin .icon, .spinner { animation: spin 0.9s linear infinite; }
+  /* 選取的列在清單有焦點時用強調色，焦點離開後變灰 */
+  body:not(.inactive) #list:focus-within .row[aria-selected="true"] {
+    background: var(--accent);
+    color: #fff;
+    --cut: var(--accent);
+    & .sub, & .status, & .tool { color: #fff; }
+    & .tool:hover { background: rgb(255 255 255 / 0.18); }
+    & .tool:active { background: rgb(255 255 255 / 0.28); }
+    outline-color: transparent; /* 整列已經換成強調色；高對比模式仍會畫出外框 */
+    & :focus-visible { outline-color: #fff; }
+  }
+  .inactive header, .inactive footer { background: var(--bg); }
+
+  footer { @apply shrink-0 truncate px-3 py-1.5 text-[11px]/[14px]; color: var(--text2); background: var(--bar); border-top: 1px solid var(--line); min-height: 27px; }
+
+  #skeleton { @apply px-3.5 pt-3; }
+  #skeleton i { @apply my-4 block h-3 rounded; background: var(--fill); animation: fade 1.4s ease-in-out infinite alternate; }
+  #skeleton i:nth-child(odd) { width: 62%; }
+  #skeleton i:nth-child(even) { width: 44%; }
+
+  #empty { @apply mx-auto flex min-h-full max-w-72 flex-col items-center justify-center gap-1.5 p-6 text-center; color: var(--text2); }
+  :is(#empty:not([hidden]), #stage) > .icon { @apply mb-1 size-8 shrink-0; stroke-width: 1; }
+  :is(#empty, #stage) h3 { @apply text-[15px]/[20px] font-semibold break-words; color: var(--text); max-width: 100%; }
+  :is(#empty, #stage) p { @apply max-w-full break-words; text-wrap: balance; }
+  :is(#empty, #stage) div { @apply mt-2.5 flex flex-wrap justify-center gap-2; }
+
+  .notice { @apply mx-2 mt-2 flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1.5 rounded-lg py-2 pr-2 pl-3; background: var(--notice); }
+  .notice .icon { @apply shrink-0; color: var(--orange); }
+  .notice span { @apply min-w-32 flex-1 break-words; }
+
+  .btn { @apply h-7 shrink-0 rounded-md px-3 whitespace-nowrap; background: var(--fill); color: var(--text); }
+  .btn:hover { background: var(--press); }
+  .btn:active { background: var(--press); opacity: 0.75; }
+  .btn:disabled { opacity: 0.45; }
+  .btn.main { background: var(--accent); color: #fff; font-weight: 500; }
+  .btn.main:active { background: var(--accent-press); opacity: 1; }
+  .btn.danger { color: var(--red); }
+
+  dialog {
+    @apply m-auto max-h-[calc(100vh-24px)] w-86 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl p-4;
+    background: var(--sheet);
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--line), 0 16px 48px rgb(0 0 0 / 0.3);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 0.3); }
+  dialog[open], dialog[open]::backdrop { animation: appear 0.15s ease-out; }
+  #alert { @apply w-70; }
+  dialog h3 { @apply text-[15px]/[20px] font-semibold break-words; }
+  dialog .lead { @apply mt-0.5 break-words select-text; color: var(--text2); }
+  .actions { @apply mt-5 flex flex-wrap justify-end gap-2; }
+  .actions .lead-end { @apply mr-auto; }
+  .fieldset { @apply mt-4; }
+  .fieldset > .label { @apply mb-1 block font-medium; }
+  .hint { @apply mt-1 text-xs/[15px] break-words; color: var(--text2); }
+  .error { @apply mt-1 flex gap-1.5 text-xs/[15px] break-words; color: var(--red); }
+  .error .icon { @apply size-3.5 shrink-0; }
+  .group { @apply mt-4 rounded-lg; background: var(--fill); }
+  .group label { @apply flex items-start gap-3 px-3 py-2.5; }
+  .group label + label { border-top: 1px solid var(--line); }
+  .group label > span { @apply min-w-0 flex-1; }
+  .with-button { @apply flex gap-2; }
+
+  /* 傳輸視窗 */
+  .send { @apply flex-col; }
+  .send form { @apply grid shrink-0 grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-2 p-3; background: var(--bar); border-bottom: 1px solid var(--line); }
+  .send form > div { @apply col-start-2 flex flex-wrap gap-2; }
+  select { @apply h-7 w-full min-w-0 rounded-md px-1.5; background: var(--field); border: 1px solid var(--field-line); color: var(--text); font: inherit; }
+  select option { background: var(--sheet); color: var(--text); }
+  .send main { @apply relative overflow-y-auto; }
+  .send.dropping main { outline: 2px solid var(--accent-text); outline-offset: -4px; border-radius: 10px; background: var(--fill); }
+  .job { @apply grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 px-3 py-2.5; border-bottom: 1px solid var(--line); }
+  .job > .icon { color: var(--text2); }
+  .job[data-state="failed"] > .icon { color: var(--red); }
+  .job[data-state="done"] > .icon { color: var(--green); }
+  .job progress { @apply mt-1.5 mb-1 block; }
+  .job .sub { @apply whitespace-normal break-words; }
+  .job .sub + .sub { color: var(--red); }
+  .job > div:last-child { @apply flex gap-0.5; }
+
+  input[role="switch"] {
+    @apply relative h-5 w-8.5 shrink-0 appearance-none rounded-full;
+    background: var(--field-line);
+    transition: background 0.15s;
+    &::before { content: ""; @apply absolute top-0.5 left-0.5 size-4 rounded-full bg-white; transition: transform 0.15s; }
+    &:checked { background: var(--accent); }
+    &:checked::before { transform: translateX(14px); }
+  }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade { to { opacity: 0.4; } }
+@keyframes appear { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop { transition: none !important; }
+  .row .status, .tab > .icon, #skeleton i, dialog[open], dialog[open]::backdrop { animation: none !important; }
+  .spin .icon, .spinner { animation: fade 1s ease-in-out infinite alternate !important; }
+}
+@media (forced-colors: active) {
+  .row[aria-selected="true"], .tab[aria-selected="true"], input[role="switch"]:checked, .btn.main { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  :is(.row, .tab)[aria-selected="true"] * { color: HighlightText !important; }
+  .btn, input[role="switch"], .group, dialog, .notice { border: 1px solid ButtonText; }
+}

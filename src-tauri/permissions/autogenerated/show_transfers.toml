@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-transfers"
+description = "Enables the show_transfers command without any pre-configured scope."
+commands.allow = ["show_transfers"]
+
+[[permission]]
+identifier = "deny-show-transfers"
+description = "Denies the show_transfers command without any pre-configured scope."
+commands.deny = ["show_transfers"]

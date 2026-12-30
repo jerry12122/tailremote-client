@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/net", "crates/cli", "src-tauri"]
+
+[profile.release]
+opt-level = "z" # 比 "s" 小 0.6 MB
+lto = true
+codegen-units = 1
+strip = true
+
+# 按鍵判斷在這裡，照速度最佳化
+[profile.release.package.trc-core]
+opt-level = 3
