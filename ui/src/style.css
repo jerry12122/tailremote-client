@@ -205,6 +205,11 @@
   .group label + label { border-top: 1px solid var(--line); }
   .group label > span { @apply min-w-0 flex-1; }
   .with-button { @apply flex gap-2; }
+  .check { @apply mt-3 flex items-center gap-2; }
+
+  /* 密碼視窗：整個視窗就是一個對話框 */
+  .prompt { background: var(--sheet); }
+  .prompt dialog { @apply static m-0 max-h-screen w-full max-w-none rounded-none; box-shadow: none; animation: none; }
 
   /* 傳輸視窗 */
   .send { @apply flex-col; }

@@ -1,7 +1,7 @@
 //! 遠端畫面：每台主機一個 WebView，載入的是主機自己的網頁。放在分頁或獨立視窗都是同一個。
 use crate::{
     hub::{self, is_local, MAIN},
-    native,
+    native, password,
     state::AppState,
     workspace::{self, Status},
 };
@@ -183,14 +183,18 @@ async fn connect(win: Webview, entry: Arc<Entry>) {
 
 fn fill_credential(win: Webview, host_id: String) {
     let has = win.state::<AppState>().hosts.lock().unwrap().prefs(&host_id).has_credential;
-    if has {
+    tauri::async_runtime::spawn(async move {
         // 鑰匙圈可能會跳系統確認視窗，不能卡住主執行緒
-        tauri::async_runtime::spawn_blocking(move || {
-            if let Some(code) = secrets::get(&host_id) {
-                let _ = win.eval(inject::credential_script(&code));
-            }
-        });
-    }
+        let id = host_id.clone();
+        let code = match has {
+            true => tauri::async_runtime::spawn_blocking(move || secrets::get(&id)).await.ok().flatten(),
+            false => None,
+        };
+        match code {
+            Some(code) => drop(win.eval(inject::credential_script(&code))),
+            None => password::ask(win, host_id).await,
+        }
+    });
 }
 
 /// 在專用的派送執行緒上執行；攔截端只負責把東西丟進佇列。

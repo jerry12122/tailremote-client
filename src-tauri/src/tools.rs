@@ -47,7 +47,7 @@ async fn connect(app: &AppHandle, id: &str) -> Result<Arc<Remote>> {
     } else {
         None
     };
-    let password = password.ok_or("這台主機還沒有存密碼。在主視窗的主機設定裡存好，再回來重試")?;
+    let password = password.ok_or("這台主機還沒有存密碼。在主機設定裡存好（或連線時勾「記住密碼」），再回來重試")?;
     let url = Url::parse(&host.url).map_err(|e| e.to_string())?;
     let dialer = Arc::new(Dialer::new().map_err(|e| e.to_string())?);
     let remote = Arc::new(Remote::new(dialer, url, host.prefs.allow_invalid_cert));

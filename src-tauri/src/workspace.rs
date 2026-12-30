@@ -447,7 +447,7 @@ fn on_event(app: &AppHandle, window: &Window, id: &str, event: &WindowEvent) {
         }
         WindowEvent::CloseRequested { api, .. } => {
             save(&state, window, id);
-            if app.windows().len() == 1 && state.transfers.running() > 0 {
+            if app.windows().keys().filter(|l| !l.starts_with("password-")).count() == 1 && state.transfers.running() > 0 {
                 api.prevent_close();
                 tauri::async_runtime::spawn(transfers::confirm_close(app.clone(), window.clone()));
             }

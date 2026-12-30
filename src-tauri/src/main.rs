@@ -10,6 +10,7 @@ mod machine;
 #[cfg(all(windows, target_env = "gnu"))]
 mod loader;
 mod native;
+mod password;
 mod probe;
 mod session;
 mod state;
@@ -96,6 +97,7 @@ fn main() {
             commands::clear_transfers,
             commands::reveal_transfer,
             commands::open_accessibility_settings,
+            password::password_answer,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -110,6 +112,7 @@ fn main() {
                 machine::start_engine();
             }
             app.manage(tools::Tools::default());
+            app.manage(password::Prompts::default());
             app.manage(AppState::load(dir, capture::start(&handle), files, label.is_none() && !quiet)?);
             tauri::async_runtime::spawn(probe::run(handle.clone()));
             tauri::async_runtime::spawn(transfers::publish(handle.clone()));

@@ -124,7 +124,7 @@ pub async fn clear_credential(view: Webview, app: AppHandle, id: String) -> Resu
     mark_credential(&app, &id, false)
 }
 
-fn mark_credential(app: &AppHandle, id: &str, has: bool) -> Result<()> {
+pub(crate) fn mark_credential(app: &AppHandle, id: &str, has: bool) -> Result<()> {
     app.state::<AppState>().edit_hosts(|h| {
         let prefs = Prefs { has_credential: has, ..h.prefs(id) };
         h.set_prefs(id, prefs);
