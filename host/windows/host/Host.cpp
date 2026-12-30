@@ -123,6 +123,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     std::mutex directServerMutex;
     uint16_t boundDirectPort = 0;
     std::atomic_bool directBindPending{false};
+    std::vector<std::string> boundDirectAddresses;
     std::unique_ptr<http::Server> directServer;
     std::thread directThread;
     DirectMdnsAdvertiser directMdns;
@@ -156,8 +157,11 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         const bool hasDirect = directOn && directServer && boundDirectPort > 0;
         std::string hostIP;
         if (hasDirect) {
-            auto ifaces = listDirectInterfaces();
-            if (!ifaces.empty()) hostIP = ifaces.front().address;
+            if (!boundDirectAddresses.empty() && boundDirectAddresses.front() != "0.0.0.0") {
+                hostIP = boundDirectAddresses.front();
+            } else if (auto ifaces = listDirectInterfaces(); !ifaces.empty()) {
+                hostIP = ifaces.front().address;
+            }
         }
         const std::string devId = settings::loadOrCreateDeviceId();
         if (!authority.empty() && hasDirect && !hostIP.empty()) {
@@ -326,6 +330,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             if (directThread.joinable()) directThread.join();
             directServer.reset();
             boundDirectPort = 0;
+            boundDirectAddresses.clear();
             directBindPending.store(false, std::memory_order_release);
             directFirewallSynced = syncDirectFirewall(0);
             {
@@ -343,7 +348,10 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             syncMdnsLocked();
             return directFirewallSynced || !persist;
         }
-        if (directServer && boundDirectPort == next.port) {
+        const std::vector<std::string> wanted = options ? std::vector<std::string>{"127.0.0.1"}
+            : next.listen.empty() ? std::vector<std::string>{"0.0.0.0"}
+            : selectedDirectAddresses(next.listen);
+        if (directServer && boundDirectPort == next.port && boundDirectAddresses == wanted) {
             if (persist && !saveDirectConfig(next, applyErr)) return false;
             directBindPending.store(false, std::memory_order_release);
             if (persist && !directFirewallSynced) {
@@ -389,8 +397,22 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         // Keep a new certificate even on the paths that don't otherwise save.
         if (identityCreated && !persist && !test) saveDirectConfig(next);
 
-        if (!srv->bind_to_port(options ? "127.0.0.1" : "0.0.0.0", next.port)) {
-            std::string err = "Could not bind Direct Network port " + std::to_string(next.port);
+        // Windows will not bind an address the old listener still holds on the
+        // same port, so it has to go first; the retry loop restores it on failure.
+        if (directServer && boundDirectPort == next.port) {
+            directServer->stop();
+            if (directThread.joinable()) directThread.join();
+            directServer.reset();
+            boundDirectPort = 0;
+            boundDirectAddresses.clear();
+            directBindPending.store(true, std::memory_order_release);
+        }
+        bool bound = !wanted.empty();
+        for (const auto& address : wanted)
+            bound = bound && srv->bind_to_port(address.c_str(), next.port);
+        if (!bound) {
+            std::string err = wanted.empty() ? "None of the selected network adapters has an address"
+                : "Could not bind Direct Network port " + std::to_string(next.port);
             if (applyErr) *applyErr = err;
             std::lock_guard lock(mutex);
             directError = err;
@@ -416,6 +438,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         }
         directServer = std::move(srv);
         boundDirectPort = next.port;
+        boundDirectAddresses = wanted;
         directBindPending.store(false, std::memory_order_release);
         directThread = std::move(nextThread);
         syncMdnsLocked();
@@ -481,6 +504,14 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 if (body.str("agentToken") != "create") next.agentTokenHash.clear();
                 else if ((agentToken = createAgentToken(next)).empty())
                     return replyError(res, "Set a password before creating an agent token.", 400);
+            }
+            if (body["listen"].isArray()) {
+                next.listen.clear();
+                body["listen"].forEachArray([&](JsonVal item) {
+                    if (item.isString()) next.listen.push_back(item.str());
+                });
+                if (!next.listen.empty() && selectedDirectAddresses(next.listen).empty())
+                    return replyError(res, "None of the selected network adapters has an address", 400);
             }
             if (body["allowFiles"].isBool()) next.allowFiles = body.boolean("allowFiles");
             if (body["allowTerminal"].isBool()) {
@@ -613,11 +644,23 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 }
                 if (!retryCfg.enabled) {
                     directBindPending.store(false, std::memory_order_release);
-                } else if (!directServer || boundDirectPort != retryCfg.port) {
+                } else if (!directServer || boundDirectPort != retryCfg.port || !retryCfg.listen.empty()) {
                     applyDirectConfigLocked(retryCfg, false);
                 } else {
                     directBindPending.store(false, std::memory_order_release);
                 }
+            }
+            // A selected adapter may get a new address (DHCP, cable replug).
+            if (!test && !options && ticks % 50 == 0) {
+                std::lock_guard dlock(directServerMutex);
+                DirectConfig cfg;
+                {
+                    std::lock_guard lock(mutex);
+                    cfg = directCfg;
+                }
+                if (cfg.enabled && !cfg.listen.empty() && directServer &&
+                    selectedDirectAddresses(cfg.listen) != boundDirectAddresses)
+                    directBindPending.store(true, std::memory_order_release);
             }
             if (!test && ticks % 25 == 0) {
                 settings::refreshLocalKeyAcl({}, true);

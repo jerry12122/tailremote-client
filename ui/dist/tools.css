@@ -290,8 +290,8 @@
 #views button[aria-pressed="true"] { background: var(--tab); box-shadow: 0 0 0 1px var(--line); }
 #content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 #machine-page, #tools-page, .toolview, .toolview section { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
-#machine { display: flex; gap: 8px; align-items: center; margin: 6px 6px 0; padding: 8px; border: 0; border-radius: 6px; background: var(--fill); color: var(--text); text-align: left; }
-#machine[aria-current="true"] { background: var(--accent); color: #fff; }
+#machine, #settings { display: flex; gap: 8px; align-items: center; margin: 6px 6px 0; padding: 8px; border: 0; border-radius: 6px; background: var(--fill); color: var(--text); text-align: left; }
+#machine[aria-current="true"], #settings[aria-current="true"] { background: var(--accent); color: #fff; }
 .toolview footer, #machine-page footer { display: flex; gap: 8px; align-items: center; min-height: 28px; padding: 4px 10px; border-top: 1px solid var(--line); }
 .toolview footer span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .panes { display: flex; flex: 1; min-height: 0; }
@@ -316,18 +316,28 @@
 .screen { flex: 1; min-height: 0; padding: 6px; background: #1e1e1e; }
 /* 這台電腦 */
 #machine-content { flex: 1; overflow: auto; padding: 4px 16px 16px; }
-.machine section { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.machine h2 { margin: 0; padding: 0; font-size: 15px; font-weight: 600; color: var(--text); }
-.machine p { margin: 0; color: var(--text2); }
-.machine code { padding: 3px 8px; border-radius: 6px; background: var(--fill); user-select: text; overflow-wrap: anywhere; }
-.machine form { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.machine h1, .machine section { width: 100%; max-width: 560px; margin-inline: auto; }
+.machine h1 { padding: 8px 0 0; font-size: 22px; line-height: 26px; font-weight: 600; }
+.machine section { margin-top: 20px; }
+.machine h2 { margin: 0 0 6px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--text); }
+.machine .group { margin: 0; overflow: hidden; }
+.machine .group > * { display: flex; gap: 12px; align-items: center; min-height: 40px; padding: 8px 12px; }
+.machine .group > * + * { border-top: 1px solid var(--line); }
+.machine .group span { min-width: 0; }
+.machine .group > * > span { flex: 1; overflow-wrap: anywhere; }
+.machine .group .hint { display: block; margin: 0; }
+.machine section > .hint, .machine section > .error { margin: 6px 0 0; padding: 0 12px; }
+.machine code { font-size: 12px; user-select: text; }
+.machine section > form { margin-top: 12px; padding: 0 12px; }
+.machine form, #ask form.password { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .machine form input { width: 260px; }
-.machine label { display: flex; gap: 8px; align-items: center; min-height: 20px; }
-.machine label.stack { flex-direction: column; align-items: flex-start; gap: 4px; }
-.machine .error { margin: 0; color: var(--red); }
-.machine section > div { display: flex; gap: 8px; }
+.machine label.stack, #ask form.password label.stack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+#ask form.password label.stack { margin-top: 8px; align-self: stretch; }
+#ask form.password label.stack input { width: 100%; }
+#ask form.password .actions { align-self: stretch; }
+#ask form.password .error { margin: 0; }
 #machine-page footer { min-height: 28px; padding: 4px 16px; border-top: 1px solid var(--line); }
 @media (forced-colors: active) {
-  .pane li[aria-selected="true"], #views button[aria-pressed="true"], #machine[aria-current="true"] { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  .pane li[aria-selected="true"], #views button[aria-pressed="true"], #machine[aria-current="true"], #settings[aria-current="true"] { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
   .pane li[aria-selected="true"] span { color: HighlightText !important; }
 }

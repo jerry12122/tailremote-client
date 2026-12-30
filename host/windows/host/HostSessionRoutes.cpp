@@ -183,6 +183,13 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                     return replyError(res, "Authentication required.", 401);
                 }
                 auto directIp = resolveDirectHostIP(r.get_header_value("Host"), owner);
+                // Media must stay on the chosen adapters too.
+                if (!directCfg.listen.empty()) {
+                    const auto allowed = selectedDirectAddresses(directCfg.listen);
+                    bool ok = false;
+                    for (const auto& address : allowed) ok = ok || address == directIp;
+                    if (!ok) directIp = allowed.empty() ? std::string{} : allowed.front();
+                }
                 if (directIp.empty()) return replyError(res, "No active IPv4 interface available for Direct Network.", 500);
                 hostIPs = {std::move(directIp)};
             } else {

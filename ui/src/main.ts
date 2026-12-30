@@ -117,11 +117,12 @@ Object.assign(list.actions, {
   menu: (host: Host, x: number, y: number) => hostMenu(host.id, false, x, y),
 });
 // 內容區現在放什麼：遠端畫面（null）、本機頁，或某台主機的檔案、終端機
-type Page = { view: 'machine' } | { view: 'files' | 'terminal'; id: string } | null;
+type Page = { view: 'machine' | 'settings' } | { view: 'files' | 'terminal'; id: string } | null;
 let page: Page = null;
 const tools = new Map<string, Tools>();
 let dialogUp = false;
 let covered = false;
+let localShown: 'machine' | 'settings' | null = null;
 
 /** 遠端畫面是蓋在網頁上面的另一層：要看頁面或對話框時先把它收起來。 */
 function cover() {
@@ -137,13 +138,15 @@ function draw() {
   const id = view && 'id' in view ? view.id : shell.activeId();
   const current = view?.view ?? 'screen';
   $('stage').hidden = view !== null;
-  const wasHidden = $('machine-page').hidden;
-  $('machine-page').hidden = current !== 'machine';
-  if (current === 'machine' && wasHidden) showMachine();
+  const local = current === 'machine' || current === 'settings';
+  $('machine-page').hidden = !local;
+  if (local && current !== localShown) showMachine(current);
+  localShown = local ? current : null;
   $('machine').setAttribute('aria-current', String(current === 'machine'));
+  $('settings').setAttribute('aria-current', String(current === 'settings'));
   $('tools-page').hidden = current !== 'files' && current !== 'terminal';
   const views = $('views');
-  views.hidden = !id || current === 'machine';
+  views.hidden = !id || local;
   if (id) {
     $('view-host').textContent = list.find(id)?.name ?? shell.nameOf(id) ?? '';
     for (const b of views.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === current));
@@ -243,6 +246,7 @@ $('clear').onclick = () => {
 refreshButton.onclick = () => void refresh();
 $('add').onclick = newHost;
 $('machine').onclick = () => go({ view: 'machine' });
+$('settings').onclick = () => go({ view: 'settings' });
 $('views').onclick = (e) => {
   const view = (e.target as HTMLElement).closest('button')?.dataset.view;
   const id = page && 'id' in page ? page.id : shell.activeId();
@@ -285,7 +289,7 @@ window.addEventListener('keydown', (e) => {
       if (id) void shell.close(id);
     },
     n: newHost,
-    ',': () => $('machine').click(),
+    ',': () => $('settings').click(),
     r: () => void refresh(),
     i: () => {
       const host = list.current();

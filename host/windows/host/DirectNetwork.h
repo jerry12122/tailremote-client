@@ -18,6 +18,8 @@ struct DirectConfig {
     std::string tlsKey, tlsCert;
     bool allowTerminal = false;
     bool allowFiles = false;
+    // Adapter names to listen on. Empty means every interface.
+    std::vector<std::string> listen;
 };
 
 struct DirectInterface {
@@ -27,6 +29,8 @@ struct DirectInterface {
 };
 
 bool isValidDirectPort(int port);
+// Addresses of the adapters named in `listen`, including link-local ones.
+std::vector<std::string> selectedDirectAddresses(const std::vector<std::string>& listen);
 std::string generateDirectToken(std::string* err = nullptr);
 bool isShortDirectToken(std::string_view token);
 std::string normalizeShortDirectCandidate(std::string_view candidate);

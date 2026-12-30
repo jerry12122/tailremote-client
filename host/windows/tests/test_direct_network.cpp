@@ -3,6 +3,7 @@
 #include "mdns/DirectMdns.h"
 #include "SettingsStore.h"
 #include "WinFs.h"
+#include "TailHTTP.h"
 #include <winsock2.h>
 #include <windns.h>
 #include <aclapi.h>
@@ -10,6 +11,7 @@
 #include <atomic>
 #include <cstdio>
 #include <string>
+#include <thread>
 
 using namespace tv;
 
@@ -20,6 +22,37 @@ using namespace tv;
             return 1;                                                        \
         }                                                                    \
     } while (0)
+
+// One server, several bound addresses: each answers, and no other address does.
+static bool answers(const char* address, int port) {
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in to{};
+    to.sin_family = AF_INET;
+    to.sin_port = htons(static_cast<u_short>(port));
+    to.sin_addr.s_addr = inet_addr(address);
+    std::string reply;
+    if (!connect(s, reinterpret_cast<sockaddr*>(&to), sizeof(to))) {
+        const std::string request = "GET /x HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n";
+        send(s, request.data(), static_cast<int>(request.size()), 0);
+        char buf[256];
+        int n = recv(s, buf, sizeof(buf), 0);
+        if (n > 0) reply.assign(buf, static_cast<size_t>(n));
+    }
+    closesocket(s);
+    return reply.find(" 204") != std::string::npos;
+}
+
+static bool listensOnSelectedOnly() {
+    tv::http::Server server;
+    server.Get("/x", [](const tv::http::Request&, tv::http::Response& res) { res.status = 204; });
+    const int port = server.bind_to_any_port("127.0.0.1");
+    if (port <= 0 || !server.bind_to_port("127.0.0.2", port)) return false;
+    std::thread loop([&] { server.listen_after_bind(); });
+    const bool ok = answers("127.0.0.1", port) && answers("127.0.0.2", port) && !answers("127.0.0.3", port);
+    server.stop();
+    loop.join();
+    return ok && !answers("127.0.0.1", port);
+}
 
 int main() {
     // 1. Excluded IPv4 ranges (loopback, link-local, RFC 2544 benchmark/proxy TUN 198.18.0.0/15)
@@ -404,6 +437,19 @@ int main() {
         CHECK(explicitTrueWithTS.enabled);
         CHECK(explicitTrueWithTS.port == 8444);
         CHECK(explicitTrueWithTS.token == "B4M7N9");
+        CHECK(explicitTrueWithTS.listen.empty());
+        CHECK(listensOnSelectedOnly());
+
+        auto listenDoc = JsonDoc::parse(R"({"directNetwork":{"enabled":true,"listen":["Ethernet 2",7,"Wi-Fi"]}})");
+        auto listening = parseDirectConfig(listenDoc.root(), false);
+        CHECK((listening.listen == std::vector<std::string>{"Ethernet 2", "Wi-Fi"}));
+        // An unknown adapter must yield nothing rather than fall back to every interface.
+        CHECK(selectedDirectAddresses({"no such adapter"}).empty());
+        for (const auto& iface : listDirectInterfaces()) {
+            bool found = false;
+            for (const auto& address : selectedDirectAddresses({iface.name})) found = found || address == iface.address;
+            CHECK(found);
+        }
     }
 
     {

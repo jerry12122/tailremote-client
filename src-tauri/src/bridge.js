@@ -1,4 +1,4 @@
-// 在遠端網頁載入前執行。只做三件事：把攔截到的按鍵變成 DOM 事件、顯示切換提示、代填存取碼。
+// 在遠端網頁載入前執行。只做四件事：把攔截到的按鍵變成 DOM 事件、顯示切換提示、代填存取碼、不讓游標消失。
 // 這裡沒有任何可以呼叫桌面程式的介面。
 (() => {
   'use strict';
@@ -8,6 +8,14 @@
   // 統一用這台電腦的代號，主機就會讓它們並存。別的裝置連進來時，照樣由主機決定。
   try {
     localStorage.setItem('tailremote.clientId', '__DEVICE_ID__');
+  } catch {}
+
+  // 主機說遠端游標藏起來了（機台的全螢幕程式常這樣），或畫在影像裡（實際上不一定有），
+  // 網頁就會藏掉本機游標，變成兩邊都看不到。寧可多一個箭頭。
+  try {
+    const css = new CSSStyleSheet();
+    css.replaceSync('#stage.cursor-embedded, #stage[style*="cursor: none"] { cursor: default !important }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
   } catch {}
 
   const SHIFT = 1, CTRL = 2, ALT = 4, META = 8;

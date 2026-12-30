@@ -165,6 +165,9 @@ DirectConfig parseDirectConfig(JsonVal root, bool tailscaleInstalled) {
         cfg.tlsCert = sub.str("tlsCert");
         cfg.allowTerminal = sub.boolean("allowTerminal", false) && !cfg.passwordHash.empty();
         cfg.allowFiles = sub.boolean("allowFiles", false);
+        sub["listen"].forEachArray([&](JsonVal item) {
+            if (item.isString()) cfg.listen.push_back(item.str());
+        });
     }
     if (!sub.isObject() || !sub["enabled"].isBool()) {
         if (sub.isObject()) cfg.token = sub.str("token");
@@ -196,6 +199,8 @@ bool saveDirectConfig(const DirectConfig& cfg, std::string* err) {
            .set("tlsCert", cfg.tlsCert)
            .set("allowTerminal", cfg.allowTerminal)
            .set("allowFiles", cfg.allowFiles);
+        auto listen = sub.addArr("listen");
+        for (const auto& name : cfg.listen) listen.push(name);
     }, err);
 }
 
@@ -291,6 +296,21 @@ DirectInterfaceLists enumerateDirectInterfaces(bool collectLinkLocal) {
 
 std::vector<DirectInterface> listDirectInterfaces() {
     return enumerateDirectInterfaces(false).active;
+}
+
+static bool isListed(const std::vector<std::string>& listen, const std::string& name) {
+    for (const auto& wanted : listen)
+        if (wanted == name) return true;
+    return false;
+}
+
+std::vector<std::string> selectedDirectAddresses(const std::vector<std::string>& listen) {
+    std::vector<std::string> out;
+    auto lists = enumerateDirectInterfaces(true);
+    for (const auto* list : {&lists.active, &lists.linkLocal})
+        for (const auto& iface : *list)
+            if (isListed(listen, iface.name)) out.push_back(iface.address);
+    return out;
 }
 
 static std::string normalizeMappedIPv4(const std::string& raw) {
@@ -389,9 +409,23 @@ void writeDirectStatus(MutJsonVal payload, const DirectConfig& cfg, const std::s
         payload.set("hasAgentToken", !cfg.agentTokenHash.empty())
                .set("fingerprint", tlsFingerprint(cfg));
     }
+    // Every adapter that can be chosen, plus chosen ones that are currently down.
+    auto adapters = payload.addArr("interfaces");
+    std::vector<std::string> listed;
+    for (const auto& iface : ifaces) {
+        auto row = adapters.pushObj();
+        row.set("name", iface.name).set("label", iface.label)
+           .set("selected", isListed(cfg.listen, iface.name));
+        listed.push_back(iface.name);
+    }
+    for (const auto& name : cfg.listen) {
+        if (isListed(listed, name)) continue;
+        adapters.pushObj().set("name", name).set("label", "").set("selected", true);
+    }
     auto addresses = payload.addArr("addresses");
     std::vector<std::string> shareUrls;
     for (const auto& iface : ifaces) {
+        if (!cfg.listen.empty() && !isListed(cfg.listen, iface.name)) continue;
         auto row = addresses.pushObj();
         row.set("interface", iface.name)
            .set("address", iface.address)

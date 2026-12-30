@@ -11,12 +11,15 @@ type Direct = {
   fingerprint?: string;
   token?: string;
   addresses?: { url: string; label: string }[];
+  interfaces?: { name: string; label: string; selected: boolean }[];
   error?: string;
 };
 type Status = { installed: boolean; enabled: boolean; error?: string; host?: { url: string; connections: number; direct: Direct } };
 
 const say = (text: string) => ($('machine-status').textContent = text);
 let busy = false;
+/// 同一個容器畫兩頁：「本機」看狀態，「設定」改東西
+let settings = false;
 /// 只在建立的當下顯示一次
 let agentToken = '';
 
@@ -37,24 +40,40 @@ async function run(work: () => Promise<unknown>, done = '') {
 
 const apply = (settings: Record<string, unknown>, done: string) => run(() => invoke('machine_apply', { settings }), done);
 
-function toggle(label: string, checked: boolean, disabled: boolean, change: (on: boolean) => void) {
-  const box = el('input', {});
-  box.type = 'checkbox';
-  box.checked = checked;
-  box.disabled = disabled;
-  box.onchange = () => change(box.checked);
-  return el('label', {}, box, label);
+/** 分組清單：標題、一框若干列、下方註腳 */
+function section(title: string, rows: (Node | null)[], ...notes: (string | Node)[]) {
+  return el('section', {},
+    ...(title ? [el('h2', {}, title)] : []),
+    el('div', { className: 'group' }, ...rows.filter((r): r is Node => !!r)),
+    ...notes.map((n) => (typeof n === 'string' ? el('p', { className: 'hint' }, n) : n)),
+  );
 }
 
-const section = (title: string, ...body: (Node | string)[]) => el('section', {}, el('h2', {}, title), ...body);
+const title = (text: string, sub = '') => el('span', {}, text, ...(sub ? [el('span', { className: 'hint' }, sub)] : []));
+const row = (text: string, sub = '', ...trailing: Node[]) => el('div', { className: 'item' }, title(text, sub), ...trailing);
 
-const confirmed = async (title: string, text: string, ok: string, work: () => void) => {
-  if (await ask(title, text, ok, { danger: true })) work();
+function check(checked: boolean, disabled: boolean, change: (on: boolean) => void, role = '') {
+  const box = el('input', { type: 'checkbox', checked, disabled, attrs: role ? { role } : {} });
+  box.onchange = () => change(box.checked);
+  return box;
+}
+
+/** 單一開關：靠右的 switch */
+const toggle = (text: string, sub: string, checked: boolean, change: (on: boolean) => void, disabled = false) =>
+  el('label', {}, title(text, sub), check(checked, disabled, change, 'switch'));
+
+/** 多選：靠左的核取方塊 */
+const choice = (text: string, sub: string, checked: boolean, change: (on: boolean) => void) =>
+  el('label', {}, check(checked, false, change), title(text, sub));
+
+const confirmed = async (heading: string, text: string, ok: string, work: () => void) => {
+  if (await ask(heading, text, ok, { danger: true })) work();
 };
 
 /** 位址、指紋、權杖：看得到也要拿得走 */
-const copyable = (text: string) =>
-  el('div', {}, el('code', {}, text), button('複製', () => void navigator.clipboard.writeText(text).then(() => say('已複製'))));
+const copyable = (text: string, sub = '') =>
+  el('div', { className: 'item' }, el('span', {}, el('code', {}, text), ...(sub ? [el('span', { className: 'hint' }, sub)] : [])),
+    button('複製', () => void navigator.clipboard.writeText(text).then(() => say('已複製'))));
 
 function passwordForm(label: string, save: (password: string) => void) {
   const field = () => {
@@ -71,7 +90,7 @@ function passwordForm(label: string, save: (password: string) => void) {
     error.textContent = text;
     error.hidden = false;
   };
-  const form = el('form', {},
+  const form = el('form', { className: 'password' },
     el('label', { className: 'stack' }, '密碼（8 到 128 個字元）', first),
     el('label', { className: 'stack' }, '再輸入一次', again),
     error,
@@ -102,12 +121,23 @@ const start = (password: string) =>
     await invoke('machine_apply', { settings: { password, enabled: true } });
   }, '已開啟');
 
-const password = (direct: Direct) =>
-  section(
-    '密碼',
-    el('p', {}, direct.hasPassword ? '已設定。連進來的人要輸入這組密碼。' : `還沒設定。目前用存取碼 ${direct.token ?? ''}。`),
-    passwordForm(direct.hasPassword ? '更改密碼' : '設定密碼', (value) => void apply({ password: value }, '密碼已儲存')),
-  );
+function changePassword(heading: string) {
+  const sheet = $<HTMLDialogElement>('ask');
+  const form = passwordForm('儲存', (value) => {
+    sheet.close();
+    void apply({ password: value }, '密碼已儲存');
+  });
+  const submit = form.querySelector<HTMLElement>('button[type=submit], button.main')!;
+  form.append(el('div', { className: 'actions' }, button('取消', () => sheet.close()), submit));
+  sheet.oncancel = null;
+  sheet.replaceChildren(el('h3', {}, heading), form);
+  sheet.showModal();
+}
+
+const password = (direct: Direct) => {
+  const label = direct.hasPassword ? '更改密碼…' : '設定密碼…';
+  return section('密碼', [row('連線密碼', direct.hasPassword ? '已設定' : `還沒設定，目前用存取碼 ${direct.token ?? ''}`, button(label, () => changePassword(label.slice(0, -1))))], '連進這台電腦的人要輸入這組密碼。');
+};
 
 function agent(direct: Direct) {
   const create = () =>
@@ -120,55 +150,82 @@ function agent(direct: Direct) {
       void apply({ agentToken: 'revoke' }, '權杖已撤銷');
     });
   const rotate = () => void confirmed('要換一組新權杖嗎？', '舊的權杖會立刻失效。', '換新', () => void create());
+  const buttons = direct.hasAgentToken
+    ? [button('換新…', rotate), button('撤銷…', revoke, 'danger')]
+    : [button('建立權杖', () => void create())];
   return section(
     'Agent 存取',
-    el('p', {}, '給自動化程式用的另一組密碼，可以單獨撤銷。在那台電腦把它當成這台主機的密碼存起來，再用 trc。'),
-    ...(agentToken ? [copyable(agentToken)] : []),
-    el(
-      'div',
-      {},
-      button(direct.hasAgentToken ? '換一組新權杖' : '建立權杖', direct.hasAgentToken ? rotate : () => void create()),
-      ...(direct.hasAgentToken ? [button('撤銷', revoke)] : []),
-    ),
+    [row('權杖', direct.hasAgentToken ? '已建立' : '尚未建立', ...buttons), agentToken ? copyable(agentToken, '只顯示這一次') : null],
+    '給自動化程式用的另一組密碼，可以單獨撤銷。在那台電腦把它當成這台主機的密碼存起來，再用 trc。',
   );
 }
 
-function render(s: Status) {
-  if (!s.installed) return [section('允許被控', el('p', {}, '這個版本沒有附被控元件。請用 Windows 安裝版。'))];
+const off = () =>
+  void confirmed('要關閉被控嗎？', '目前的連線會中斷，其他電腦也連不進來，直到你再次開啟。', '關閉', () => void run(() => invoke('machine_enable', { on: false })));
+
+/** 都不勾＝全部介面 */
+function network(direct: Direct) {
+  const adapters = direct.interfaces ?? [];
+  const pick = (name: string, on: boolean) => {
+    const listen = adapters.filter((a) => (a.name === name ? on : a.selected)).map((a) => a.name);
+    void apply({ listen }, listen.length ? '只監聽勾選的介面' : '監聽所有介面');
+  };
+  return section(
+    '監聽的網路介面',
+    adapters.map((a) => choice(a.name, a.label || '目前沒有位址', a.selected, (on) => pick(a.name, on))),
+    adapters.some((a) => a.selected) ? '只有勾選的介面連得進來。全部取消勾選即監聽所有介面。' : '目前監聽所有介面。勾選後只監聽勾選的介面。',
+    ...(direct.error ? [el('p', { className: 'error' }, direct.error)] : []),
+  );
+}
+
+const heading = (text: string) => el('h1', {}, text);
+
+function renderSettings(s: Status) {
+  if (!s.installed) return [heading('設定'), section('', [row('這個版本沒有附被控元件', '請用 Windows 安裝版。')])];
+  if (!s.enabled) return [heading('設定'), section('', [row('尚未允許被控', '到「本機」頁設定密碼並開啟後，才能調整。')])];
+  // 主開關放最上面；取消確認時重畫，開關才會回到開的狀態
+  const power = section('', [toggle('允許被控', '開機後自動啟動', true, () => { off(); void refresh(true); })]);
+  if (!s.host) return [heading('設定'), power];
+  const { direct } = s.host;
+  return [
+    heading('設定'),
+    power,
+    password(direct),
+    section(
+      '網路',
+      [
+        toggle('IP 直連（HTTPS）', '讓其他電腦用 IP 位址連進這台', direct.enabled, (on) => void apply({ enabled: on }, '已更新')),
+        direct.enabled && direct.fingerprint ? copyable(direct.fingerprint, '憑證指紋，第一次從區網連進來時核對') : null,
+      ],
+    ),
+    network(direct),
+    section('權限', [
+      toggle('傳輸檔案', '', direct.allowFiles, (on) => void apply({ allowFiles: on }, '已更新')),
+      toggle('終端機與指令', direct.hasPassword ? '' : '要先設定密碼', direct.allowTerminal, (on) => void apply({ allowTerminal: on }, '已更新'), !direct.hasPassword),
+    ]),
+    ...(direct.hasPassword ? [agent(direct)] : []),
+  ];
+}
+
+function renderMachine(s: Status) {
+  if (!s.installed) return [heading('本機'), section('', [row('這個版本沒有附被控元件', '請用 Windows 安裝版。')])];
   if (!s.enabled)
     return [
-      section('讓別人連進這台電腦', el('p', {}, '設一組密碼就能開啟。開啟後用 IP 直接連線，開機自動啟動。'), passwordForm('設定密碼並開啟', (value) => void start(value))),
+      heading('本機'),
+      el('section', {}, el('h2', {}, '讓別人連進這台電腦'), el('p', { className: 'hint' }, '設一組密碼就能開啟。開啟後用 IP 直接連線，開機自動啟動。'), passwordForm('設定密碼並開啟', (value) => void start(value))),
     ];
-  const power = section(
-    '允許被控',
-    el('p', {}, '已開啟，開機後會自動啟動。'),
-    button('關閉被控', () =>
-      void confirmed('要關閉被控嗎？', '目前的連線會中斷，其他電腦也連不進來，直到你再次開啟。', '關閉', () => void run(() => invoke('machine_enable', { on: false }))),
-    ),
-  );
-  if (!s.host) return [power];
+  if (!s.host) return [heading('本機'), section('', [row('被控已開啟', '正在等服務回應')])];
   const { url, connections, direct } = s.host;
   const addresses = [url, ...(direct.enabled ? (direct.addresses ?? []).map((a) => a.url) : [])].filter(Boolean);
   return [
+    heading('本機'),
     section(
-      '連線',
-      el('p', {}, addresses.length ? '其他電腦新增主機時輸入這些位址：' : '目前沒有可用的位址。打開下面的「IP 直連」。'),
-      ...addresses.map(copyable),
-      el('p', {}, `目前 ${connections} 個遠端畫面連線`),
-      button('中斷所有連線', () => void run(() => invoke('machine_disconnect'), '已中斷')),
+      '位址',
+      addresses.length ? addresses.map((a) => copyable(a)) : [row('沒有可用的位址', '到「設定」頁打開「IP 直連」')],
+      '在其他電腦新增主機時輸入。',
+      ...(direct.error ? [el('p', { className: 'error' }, direct.error)] : []),
     ),
-    password(direct),
-    power,
-    section(
-      '權限',
-      toggle('允許傳輸檔案', direct.allowFiles, false, (on) => void apply({ allowFiles: on }, '已更新')),
-      toggle('允許終端機與指令（要先設密碼）', direct.allowTerminal, !direct.hasPassword, (on) => void apply({ allowTerminal: on }, '已更新')),
-      toggle('IP 直連（HTTPS）', direct.enabled, false, (on) => void apply({ enabled: on }, '已更新')),
-      el('p', { className: 'hint' }, '打開後，其他電腦可以用 IP 位址連進這台。'),
-      ...(direct.error ? [el('p', {}, direct.error)] : []),
-      ...(direct.enabled && direct.fingerprint ? [el('p', {}, '憑證指紋（第一次從區網連進來時核對）：'), copyable(direct.fingerprint)] : []),
-    ),
-    ...(direct.hasPassword ? [agent(direct)] : []),
+    section('連線', [row('遠端畫面', `目前 ${connections} 個`, ...(connections ? [button('中斷所有連線', () => void run(() => invoke('machine_disconnect'), '已中斷'), 'danger')] : []))]),
   ];
 }
 
@@ -177,16 +234,21 @@ async function refresh(force = false) {
   if (busy) return;
   const status = await invoke<Status>('machine_status').catch((e) => (say(String(e)), null));
   if (!status) return;
-  const next = JSON.stringify(status);
+  const next = JSON.stringify([settings, status]);
   // 內容沒變、或密碼打到一半就不重畫，打的字才不會被清掉
   const typing = [...$('machine-content').querySelectorAll<HTMLInputElement>('input[type="password"]')].some((i) => i.value || i === document.activeElement);
   if (!force && (next === shown || typing)) return;
   shown = next;
-  $('machine-content').replaceChildren(...render(status));
+  $('machine-content').replaceChildren(...(settings ? renderSettings : renderMachine)(status));
   if (status.error) say(status.error);
 }
 
-export const showMachine = () => void refresh(true);
+export const showMachine = (page: 'machine' | 'settings') => {
+  // 先清掉另一頁的內容，免得等服務回應時看到錯的
+  if (settings !== (page === 'settings')) $('machine-content').replaceChildren();
+  settings = page === 'settings';
+  void refresh(true);
+};
 // 頁面沒顯示時不問服務
 setInterval(() => {
   if ($('machine-content').offsetParent) void refresh();

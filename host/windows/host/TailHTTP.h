@@ -90,7 +90,8 @@ private:
     PreRoute pre;
     std::shared_ptr<tr_tls_identity_t> tls;
     bool wsaOk_ = false;
-    SOCKET listener = INVALID_SOCKET;
+    // One per bound address: the direct server can listen on selected adapters only.
+    std::vector<SOCKET> listeners;
     std::atomic<bool> stopping_{false};
     std::mutex mutex;
     std::condition_variable done;

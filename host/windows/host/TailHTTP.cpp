@@ -514,11 +514,11 @@ int Server::bind(const char* address, int port) {
     sockaddr_storage bound{};
     int len = sizeof(bound);
     int result = -1;
-    if (s != INVALID_SOCKET && listener == INVALID_SOCKET &&
+    if (s != INVALID_SOCKET && listeners.size() < FD_SETSIZE &&
         !setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<char*>(&exclusive), sizeof(exclusive)) &&
         !::bind(s, ai->ai_addr, int(ai->ai_addrlen)) && !listen(s, SOMAXCONN) &&
         !getsockname(s, reinterpret_cast<sockaddr*>(&bound), &len)) {
-        listener = s;
+        listeners.push_back(s);
         stopping_.store(false, std::memory_order_release);
         result = ntohs(bound.ss_family == AF_INET ? reinterpret_cast<sockaddr_in*>(&bound)->sin_port
                                                   : reinterpret_cast<sockaddr_in6*>(&bound)->sin6_port);
@@ -528,16 +528,26 @@ int Server::bind(const char* address, int port) {
 }
 void Server::listen_after_bind() {
     std::unique_lock lock(mutex);
-    while (listener != INVALID_SOCKET) {
-        SOCKET listening = listener;
+    while (!listeners.empty()) {
+        fd_set ready;
+        FD_ZERO(&ready);
+        for (SOCKET l : listeners) FD_SET(l, &ready);
         lock.unlock();
         sockaddr_storage addr{};
         int len = sizeof(addr);
-        SOCKET s = accept(listening, reinterpret_cast<sockaddr*>(&addr), &len);
-        int acceptErr = (s == INVALID_SOCKET) ? WSAGetLastError() : 0;
+        SOCKET s = INVALID_SOCKET;
+        timeval wait{0, 500000};
+        int n = select(0, &ready, nullptr, nullptr, &wait);
+        int acceptErr = n == SOCKET_ERROR ? WSAGetLastError() : 0;
+        if (n > 0) {
+            // One per turn; select reports the others again immediately.
+            s = accept(ready.fd_array[0], reinterpret_cast<sockaddr*>(&addr), &len);
+            if (s == INVALID_SOCKET) acceptErr = WSAGetLastError();
+        }
         lock.lock();
+        if (n == 0) continue;
         if (s == INVALID_SOCKET) {
-            if (listener == INVALID_SOCKET) break;
+            if (listeners.empty()) break;
             if (acceptErr == WSAECONNRESET || acceptErr == WSAEINTR ||
                 acceptErr == WSAEWOULDBLOCK || acceptErr == WSAEMFILE || acceptErr == WSAENOBUFS) {
                 if (acceptErr == WSAEMFILE || acceptErr == WSAENOBUFS) Sleep(10);
@@ -545,7 +555,7 @@ void Server::listen_after_bind() {
             }
             break;
         }
-        if (listener == INVALID_SOCKET || workers.size() >= 64) { closesocket(s); continue; }
+        if (listeners.empty() || workers.size() >= 64) { closesocket(s); continue; }
         BOOL nodelay = TRUE;
         (void)setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
         DWORD ms = 30000;
@@ -571,7 +581,8 @@ void Server::listen_after_bind() {
 void Server::stop() {
     std::lock_guard lock(mutex);
     stopping_.store(true, std::memory_order_release);
-    if (listener != INVALID_SOCKET) { closesocket(listener); listener = INVALID_SOCKET; }
+    for (auto l : listeners) closesocket(l);
+    listeners.clear();
     for (auto s : workers) {
         shutdown(s, SD_BOTH);
         // Winsock can leave a synchronous recv pending after SD_RECEIVE.
