@@ -74,6 +74,19 @@ test('存好的碼只自動填一次', () => {
   assert.equal(form.submits, 1);
 });
 
+test('存好的密碼被拒絕後不再自動送', () => {
+  const { trc, form, cell, classes, tick } = page();
+  trc.fill('old');
+  tick();
+  classes.delete('pending');
+  classes.add('invalid');
+  cell.value = '';
+  tick();
+  tick();
+  assert.equal(form.submits, 1);
+  assert.equal(trc.authState(), 'wrong');
+});
+
 test('官方版的六格表單自己送出', () => {
   const { trc, form, cell } = page('text');
   trc.submit('123456');

@@ -4,7 +4,8 @@ import { $, attempt } from './dom';
 
 const password = $<HTMLInputElement>('password');
 const connect = $<HTMLButtonElement>('connect');
-const name = new URLSearchParams(location.hash.slice(1)).get('name') || '遠端主機';
+const params = new URLSearchParams(location.hash.slice(1));
+const name = params.get('name') || '遠端主機';
 $('title').textContent = `輸入「${name}」的密碼`;
 $('keep').textContent = `記住密碼（存在${navigator.userAgent.includes('Mac') ? ' macOS 鑰匙圈' : ' Windows 認證管理員'}）`;
 
@@ -46,5 +47,10 @@ window.addEventListener('contextmenu', (e) => {
   if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
 });
 
+if (params.has('insecure')) $('lead').textContent = '這條連線沒有加密（http）。只能輸入官方版的 6 碼存取碼，密碼不會送出。';
+if (params.has('rejected')) {
+  $('error').textContent = '主機沒有接受存好的密碼。';
+  $('error').hidden = false;
+}
 Object.assign(window, { passwordFailed: fail });
 password.focus();

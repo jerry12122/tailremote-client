@@ -13,6 +13,8 @@
       svg { width: 28px; height: 28px; fill: none; stroke: #aeaeb2; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
       #busy { animation: spin 0.9s linear infinite; }
       button { margin-top: 18px; height: 28px; padding: 0 14px; border: 0; border-radius: 6px; font: inherit; font-weight: 500; color: #fff; background: rgb(30 110 244); }
+      #print { margin-top: 12px; font: 12px/18px ui-monospace, Consolas, Menlo, monospace; color: rgb(255 255 255 / 0.92); user-select: text; }
+      .quiet { margin-right: 8px; background: rgb(255 255 255 / 0.12); }
       button:active { background: rgb(20 88 205); }
       button:focus-visible { outline: 2px solid rgb(92 184 255); outline-offset: 2px; }
       [hidden] { display: none; }
@@ -26,6 +28,9 @@
       <svg id="busy" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.25A5.75 5.75 0 1 1 2.25 8" /></svg>
       <svg id="failed" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M8 2.4 14.2 13H1.8Z" /><path d="M8 6.4v3M8 11.1v.05" /></svg>
       <div role="status" aria-live="polite"><h1 id="title"></h1><p id="text"></p></div>
+      <p id="print" hidden></p>
+      <button id="cancel" class="quiet" type="button" hidden>取消</button>
+      <button id="trust" type="button" hidden>信任並連線</button>
       <button id="retry" type="button" hidden>再試一次</button>
     </main>
     <script src="session.js"></script>

@@ -69,6 +69,7 @@ fn build(app: &AppHandle, label: &str, host: Host, home: Url, online: bool) -> t
     let entry =
         Arc::new(Entry { app: app.clone(), host_id: host.id.clone(), home, connected: AtomicBool::new(direct) });
     let (gate, home) = (entry.clone(), entry.home.clone());
+    let tab = label.to_owned();
     let builder = WebviewBuilder::new(label, start)
         .background_color(BACKDROP)
         // 等攔截端開始看焦點之後再拿焦點
@@ -83,7 +84,14 @@ fn build(app: &AppHandle, label: &str, host: Host, home: Url, online: bool) -> t
             // 空白頁沒有內容也沒有來源，網頁的隱藏框架會用到
             if url.as_str() == "about:blank" {
                 true
-            } else if is_local(url) { !gate.connected.load(Ordering::Relaxed) } else { same_origin(url, &gate.home) }
+            } else if !is_local(url) {
+                same_origin(url, &gate.home)
+            } else if gate.connected.load(Ordering::Relaxed) {
+                false
+            } else {
+                // 連線前只有自己的 session.html 在，它用查詢參數交回使用者的決定
+                answer(&gate, &tab, url)
+            }
         })
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_permission_request(|_, kind| match kind {
@@ -98,7 +106,7 @@ fn build(app: &AppHandle, label: &str, host: Host, home: Url, online: bool) -> t
                 tauri::async_runtime::spawn(connect(win, entry.clone()));
             } else if same_origin(page.url(), &entry.home) {
                 workspace::set_status(&entry.app, win.label(), Status::Ready);
-                fill_credential(win, entry.host_id.clone());
+                fill_credential(win, entry.host_id.clone(), entry.home.clone());
             }
         });
     // WebView2 自己會存到「下載」並顯示進度；WKWebView 沒有人接手就會直接取消
@@ -135,6 +143,22 @@ fn build(app: &AppHandle, label: &str, host: Host, home: Url, online: bool) -> t
     Ok(())
 }
 
+/// 指紋確認畫面的兩個按鈕。回傳要不要讓這次導覽繼續。
+fn answer(entry: &Entry, label: &str, url: &Url) -> bool {
+    match url.query_pairs().next() {
+        Some((key, print)) if key == "trust" => {
+            trc_net::pins::trust(trc_net::authority(&entry.home), &print);
+            true
+        }
+        Some((key, _)) if key == "cancel" => {
+            let (app, label) = (entry.app.clone(), label.to_owned());
+            tauri::async_runtime::spawn(async move { workspace::close(&app, &label) });
+            false
+        }
+        _ => true,
+    }
+}
+
 /// 存到「下載項目」。檔名是遠端給的，只留最後一段，不讓它跳到別的資料夾。
 #[cfg(target_os = "macos")]
 fn save_download(webview: Webview, event: tauri::webview::DownloadEvent<'_>, host: &str) -> bool {
@@ -164,6 +188,7 @@ async fn connect(win: Webview, entry: Arc<Entry>) {
         return;
     }
     let accept = state.hosts.lock().unwrap().prefs(&entry.host_id).allow_invalid_cert && cfg!(windows);
+    let mut print = String::new();
     let reason = match state.prober.check(&entry.home, accept, Duration::from_secs(8)).await {
         Health::Online => {
             #[cfg(windows)]
@@ -174,14 +199,28 @@ async fn connect(win: Webview, entry: Arc<Entry>) {
             let _ = win.navigate(entry.home.clone());
             return;
         }
-        Health::BadCert => "cert",
+        Health::BadCert if !accept => "cert",
+        Health::BadCert if trc_net::pins::pinned(trc_net::authority(&entry.home)).is_some() => "changed",
+        Health::BadCert => match fingerprint(&entry.home).await {
+            Some(seen) => {
+                print = seen;
+                "trust"
+            }
+            None => "offline",
+        },
         _ => "offline",
     };
     workspace::set_status(&entry.app, win.label(), Status::Failed);
-    let _ = win.eval(format!("window.connectFailed&&connectFailed('{reason}',{})", cfg!(windows)));
+    let _ = win.eval(format!("window.connectFailed&&connectFailed('{reason}',{},'{print}')", cfg!(windows)));
 }
 
-fn fill_credential(win: Webview, host_id: String) {
+async fn fingerprint(url: &Url) -> Option<String> {
+    let dialer = trc_net::Dialer::new().ok()?;
+    let peek = tokio::time::timeout(Duration::from_secs(8), dialer.peek(url));
+    peek.await.ok()?.ok().map(|(_, print)| print)
+}
+
+fn fill_credential(win: Webview, host_id: String, home: Url) {
     let has = win.state::<AppState>().hosts.lock().unwrap().prefs(&host_id).has_credential;
     tauri::async_runtime::spawn(async move {
         // 鑰匙圈可能會跳系統確認視窗，不能卡住主執行緒
@@ -190,10 +229,7 @@ fn fill_credential(win: Webview, host_id: String) {
             true => tauri::async_runtime::spawn_blocking(move || secrets::get(&id)).await.ok().flatten(),
             false => None,
         };
-        match code {
-            Some(code) => drop(win.eval(inject::credential_script(&code))),
-            None => password::ask(win, host_id).await,
-        }
+        password::sign_in(win, host_id, home, code).await
     });
 }
 

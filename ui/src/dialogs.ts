@@ -143,7 +143,7 @@ export function editHost(host: Host, platform: string) {
     mac ? 'Cmd+Tab、Cmd+Q 等。連按兩下右 Command 暫停。' : 'Win、Alt+Tab 等。連按兩下右 Ctrl 暫停。',
     host.capture,
   );
-  const [certRow, cert] = toggle('接受自簽憑證', '只在這台主機是你的時候打開。下次開啟時生效。', host.allowInvalidCert);
+  const [certRow, cert] = toggle('接受自簽憑證', '只在這台主機是你的時候打開。下次開啟時生效，第一次會請你核對憑證指紋。', host.allowInvalidCert);
   const code = el('input', { name: 'code', type: 'password', autocomplete: 'off', maxLength: 256 });
   const store = mac ? 'macOS 鑰匙圈' : 'Windows 認證管理員';
   const forget = button('忘記密碼', async () => {
