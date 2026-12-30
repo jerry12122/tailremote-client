@@ -577,9 +577,12 @@ static int cmd_up(int argc, char **argv) {
     printf("  Local HTTP: http://%s:%u\n",
            cfg.direct_mode ? "0.0.0.0" : "127.0.0.1",
            (unsigned)tr_host_http_port(host));
-    printf("  Viewer URL: %s\n", tr_host_url(host));
-    if (cfg.direct_mode) {
-        printf("  Auth Token: %s\n", tr_host_direct_token(host));
+    /* Behind a proxy (TAILREMOTE_BIND) both lines would only leak the token into logs. */
+    if (!getenv("TAILREMOTE_BIND")) {
+        printf("  Viewer URL: %s\n", tr_host_url(host));
+        if (cfg.direct_mode) {
+            printf("  Auth Token: %s\n", tr_host_direct_token(host));
+        }
     }
     printf("Press Ctrl+C to stop.\n");
     fflush(stdout);

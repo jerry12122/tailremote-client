@@ -446,6 +446,11 @@ tr_host_t *tr_host_create(const tr_host_config_t *cfg) {
         if (ds.token[0]) {
             snprintf(host->direct_token, sizeof(host->direct_token), "%s", ds.token);
         }
+    } else if (getenv("TAILREMOTE_BIND")) {
+        /* The fronting proxy holds the token from the settings file; keeps it off argv. */
+        tr_direct_settings_t ds;
+        tr_settings_load_direct(&ds);
+        snprintf(host->direct_token, sizeof(host->direct_token), "%s", ds.token);
     }
     if (cfg->direct_token && cfg->direct_token[0]) {
         snprintf(host->direct_token, sizeof(host->direct_token), "%s", cfg->direct_token);
