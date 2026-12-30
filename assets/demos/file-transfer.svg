@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" role="img" aria-label="動畫：獨立傳輸檔案視窗支援拖放、選擇目標位置、即時進度與歷史下載管理" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Microsoft JhengHei UI',sans-serif">
+  <style>
+    @keyframes barGrow { 0% { width: 46px } 70%,90% { width: 390px } 100% { width: 46px } }
+    .prog { animation: barGrow 6s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .prog { animation: none; width: 280px; } }
+  </style>
+
+  <!-- Window -->
+  <rect x="16" y="16" width="608" height="348" rx="12" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+  <!-- Header -->
+  <path d="M28 16 H612 A12 12 0 0 1 624 28 V60 H16 V28 A12 12 0 0 1 28 16 Z" fill="#F5F5F7"/>
+  <line x1="16" y1="60" x2="624" y2="60" stroke="#E5E7EB"/>
+  <text x="34" y="43" font-size="14" font-weight="700" fill="#1D1F24">傳輸檔案</text>
+
+  <!-- Target Host & Destination Pills -->
+  <rect x="120" y="25" width="132" height="26" rx="7" fill="#FFFFFF" stroke="#D1D5DB"/>
+  <circle cx="134" cy="38" r="3.5" fill="#008932"/>
+  <text x="144" y="42" font-size="11.5" font-weight="600" fill="#1D1F24">家裡主桌機 ▾</text>
+
+  <rect x="264" y="25" width="176" height="26" rx="7" fill="#ECEDF1"/>
+  <rect x="266" y="27" width="56" height="22" rx="5" fill="#FFFFFF"/>
+  <text x="294" y="42" font-size="11" font-weight="700" fill="#1D1F24" text-anchor="middle">下載</text>
+  <text x="352" y="42" font-size="11" fill="#636366" text-anchor="middle">桌面</text>
+  <text x="410" y="42" font-size="11" fill="#636366" text-anchor="middle">剪貼簿</text>
+
+  <rect x="498" y="25" width="108" height="26" rx="7" fill="#1E6EF4"/>
+  <text x="552" y="42" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">+ 加入檔案</text>
+
+  <!-- Active Upload Card -->
+  <rect x="32" y="78" width="576" height="82" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="50" y="102" font-size="13" font-weight="700" fill="#0F172A">專案備份_2026.zip</text>
+  <text x="590" y="102" font-size="11.5" fill="#1E6EF4" text-anchor="end">傳送到 家裡主桌機 / 下載 · 42 MB/s</text>
+  <rect x="50" y="116" width="460" height="8" rx="4" fill="#E2E8F0"/>
+  <rect class="prog" x="50" y="116" width="280" height="8" rx="4" fill="#1E6EF4"/>
+  <text x="50" y="146" font-size="11" fill="#64748B">關掉視窗後仍會在背景繼續傳輸 · 支援取消與失敗重試</text>
+  <rect x="528" y="110" width="62" height="22" rx="6" fill="#FFFFFF" stroke="#D1D5DB"/>
+  <text x="559" y="125" font-size="11" fill="#3A3A3C" text-anchor="middle">取消</text>
+
+  <!-- Completed Upload Card -->
+  <rect x="32" y="172" width="576" height="68" rx="10" fill="#FFFFFF" stroke="#E5E7EB"/>
+  <circle cx="52" cy="206" r="11" fill="#DCFCE7"/>
+  <path d="M47 206 l3.5 3.5 l6.5 -7" fill="none" stroke="#008932" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="74" y="201" font-size="12.5" font-weight="600" fill="#0F172A">設計稿_v3.fig</text>
+  <text x="74" y="220" font-size="11" fill="#636366">已傳送到 公司開發機 / 桌面 · 18.4 MB</text>
+  <text x="590" y="210" font-size="11" font-weight="600" fill="#008932" text-anchor="end">完成</text>
+
+  <!-- Downloaded from Remote Card -->
+  <rect x="32" y="252" width="576" height="68" rx="10" fill="#FFFFFF" stroke="#E5E7EB"/>
+  <circle cx="52" cy="286" r="11" fill="#E0F2FE"/>
+  <path d="M52 280 v10 m-3.5 -3.5 l3.5 3.5 l3.5 -3.5" fill="none" stroke="#1E6EF4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="74" y="281" font-size="12.5" font-weight="600" fill="#0F172A">會議紀錄.pdf</text>
+  <text x="74" y="300" font-size="11" fill="#636366">從 Mac Mini 下載 · 2.1 MB</text>
+  <rect x="506" y="274" width="84" height="24" rx="6" fill="#F5F5F7" stroke="#D1D5DB"/>
+  <text x="548" y="290" font-size="11" fill="#1D1F24" text-anchor="middle">打開位置</text>
+
+  <!-- Footer tip -->
+  <text x="320" y="346" font-size="11" fill="#636366" text-anchor="middle">也可直接將檔案拖曳至主機列表的任一主機，自動傳送到該主機的「下載」資料夾</text>
+</svg>

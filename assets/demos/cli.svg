@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" role="img" aria-label="動畫：trc 指令列工具支援查詢主機清單、開啟遠端連線與傳送檔案到遠端下載、桌面或剪貼簿" font-family="Consolas,'SFMono-Regular',Menlo,Monaco,'PingFang TC','Microsoft JhengHei UI',monospace">
+  <style>
+    @keyframes l1 { 0%,8% { opacity:0 } 12%,100% { opacity:1 } }
+    @keyframes l2 { 0%,24% { opacity:0 } 28%,100% { opacity:1 } }
+    @keyframes l3 { 0%,46% { opacity:0 } 50%,100% { opacity:1 } }
+    @keyframes l4 { 0%,68% { opacity:0 } 72%,100% { opacity:1 } }
+    .l1 { animation: l1 8s ease-out infinite; }
+    .l2 { animation: l2 8s ease-out infinite; }
+    .l3 { animation: l3 8s ease-out infinite; }
+    .l4 { animation: l4 8s ease-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .l1, .l2, .l3, .l4 { animation: none; opacity: 1; } }
+  </style>
+
+  <!-- Terminal Window -->
+  <rect x="14" y="14" width="612" height="352" rx="12" fill="#0B1120" stroke="#1E293B" stroke-width="1.2"/>
+  <path d="M26 14 H614 A12 12 0 0 1 626 26 V48 H14 V26 A12 12 0 0 1 26 14 Z" fill="#1E293B"/>
+  <circle cx="34" cy="31" r="5" fill="#FF5F56"/>
+  <circle cx="51" cy="31" r="5" fill="#FFBD2E"/>
+  <circle cx="68" cy="31" r="5" fill="#27C93F"/>
+  <text x="320" y="35" font-size="11.5" fill="#94A3B8" text-anchor="middle">trc — TailRemote CLI</text>
+
+  <!-- Command 1 -->
+  <text x="32" y="80" font-size="12.5" fill="#34D399">$ trc list</text>
+  <g class="l1">
+    <text x="32" y="104" font-size="12" fill="#94A3B8">NAME          ADDRESS                  STATUS</text>
+    <text x="32" y="124" font-size="12" fill="#E2E8F0">公司開發機    dev-win11.ts.net:7443    </text>
+    <text x="336" y="124" font-size="12" fill="#34D399">● online</text>
+    <text x="32" y="144" font-size="12" fill="#E2E8F0">Mac Mini M4   mac-mini.ts.net:7443     </text>
+    <text x="336" y="144" font-size="12" fill="#34D399">● online</text>
+    <text x="32" y="164" font-size="12" fill="#64748B">出差筆電      thinkpad.ts.net:7443     ○ offline</text>
+  </g>
+
+  <!-- Command 2 -->
+  <g class="l2">
+    <text x="32" y="202" font-size="12.5" fill="#34D399">$ trc open 公司開發機</text>
+    <text x="32" y="224" font-size="12" fill="#60A5FA">→ 已在執行中的 TailRemote Client 開啟分頁並切換焦點</text>
+  </g>
+
+  <!-- Command 3 -->
+  <g class="l3">
+    <text x="32" y="262" font-size="12.5" fill="#34D399">$ trc send 公司開發機 報告.pdf --to clipboard</text>
+    <text x="32" y="284" font-size="12" fill="#94A3B8">  認證：從系統鑰匙圈讀取存取碼</text>
+  </g>
+
+  <!-- Output 4 -->
+  <g class="l4">
+    <text x="32" y="306" font-size="12" fill="#34D399">✓ 已傳送 報告.pdf (4.8 MB) → 遠端剪貼簿，切過去可直接貼上</text>
+    <text x="32" y="338" font-size="11.5" fill="#64748B">支援 --json 腳本輸出 · 零 shell 注入 · 存取碼不留指令紀錄</text>
+  </g>
+</svg>

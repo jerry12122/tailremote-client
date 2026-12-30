@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" width="820" height="500" role="img" aria-label="TailRemote Client 主視窗示意：左側為 Tailscale 主機列表與即時狀態，右側為多分頁遠端桌面畫面與檔案傳輸入口" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','PingFang TC','Microsoft JhengHei UI',sans-serif">
+  <defs>
+    <linearGradient id="screenBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="cardGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#1E6EF4" stop-opacity="0.10"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Window Frame -->
+  <rect x="14" y="12" width="792" height="472" rx="14" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1" filter="url(#shadow)"/>
+
+  <!-- Left Sidebar Background -->
+  <path d="M28 12 H246 V484 H28 A14 14 0 0 1 14 470 V26 A14 14 0 0 1 28 12 Z" fill="#F5F5F7"/>
+  <line x1="246" y1="12" x2="246" y2="484" stroke="#E5E7EB" stroke-width="1"/>
+
+  <!-- Sidebar Header / Search Bar -->
+  <line x1="14" y1="56" x2="806" y2="56" stroke="#E5E7EB" stroke-width="1"/>
+  <!-- Window Traffic Lights -->
+  <circle cx="34" cy="34" r="5.5" fill="#FF5F56"/>
+  <circle cx="52" cy="34" r="5.5" fill="#FFBD2E"/>
+  <circle cx="70" cy="34" r="5.5" fill="#27C93F"/>
+
+  <!-- Search Input -->
+  <rect x="86" y="21" width="110" height="26" rx="7" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+  <circle cx="99" cy="34" r="4" fill="none" stroke="#636366" stroke-width="1.4"/>
+  <line x1="102" y1="37" x2="105" y2="40" stroke="#636366" stroke-width="1.4" stroke-linecap="round"/>
+  <text x="111" y="38" font-size="11" fill="#8E8E93">搜尋主機…</text>
+
+  <!-- Add & Refresh buttons -->
+  <rect x="202" y="21" width="18" height="26" rx="5" fill="none"/>
+  <path d="M211 29 v10 M206 34 h10" stroke="#3A3A3C" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M234 30 a5 5 0 1 0 1.4 3.5" fill="none" stroke="#3A3A3C" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M234 27 v3.5 h-3.5" fill="none" stroke="#3A3A3C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Sidebar Section Label -->
+  <text x="28" y="77" font-size="10.5" font-weight="600" fill="#636366" letter-spacing="0.4">TAILSCALE 主機 · 3 在線</text>
+
+  <!-- Host Item 1 (Selected / Active) -->
+  <rect x="22" y="86" width="216" height="54" rx="9" fill="#E3ECFD" stroke="#1E6EF4" stroke-width="1.2"/>
+  <circle cx="38" cy="107" r="4.5" fill="#008932"/>
+  <text x="50" y="111" font-size="12.5" font-weight="700" fill="#0F172A">公司開發機</text>
+  <rect x="122" y="99" width="38" height="16" rx="4" fill="#1E6EF4"/>
+  <text x="141" y="110.5" font-size="9.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">分頁中</text>
+  <text x="50" y="128" font-size="10.5" fill="#4B5563">dev-win11.ts.net · 在線</text>
+  <circle cx="222" cy="113" r="7" fill="none" stroke="#636366" stroke-width="1.2"/>
+  <text x="222" y="116.5" font-size="9.5" font-weight="700" fill="#636366" text-anchor="middle">i</text>
+
+  <!-- Host Item 2 (Online, Open in Tab) -->
+  <rect x="22" y="146" width="216" height="52" rx="9" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1"/>
+  <circle cx="38" cy="166" r="4.5" fill="#008932"/>
+  <text x="50" y="170" font-size="12.5" font-weight="600" fill="#1D1F24">Mac Mini M4</text>
+  <rect x="134" y="158" width="44" height="16" rx="4" fill="#ECEDF1"/>
+  <text x="156" y="169.5" font-size="9.5" font-weight="600" fill="#4B5563" text-anchor="middle">獨立視窗</text>
+  <text x="50" y="187" font-size="10.5" fill="#636366">mac-mini.ts.net · 在線</text>
+
+  <!-- Host Item 3 (Online) -->
+  <rect x="22" y="204" width="216" height="52" rx="9" fill="transparent"/>
+  <circle cx="38" cy="224" r="4.5" fill="#008932"/>
+  <text x="50" y="228" font-size="12.5" font-weight="600" fill="#1D1F24">家裡主桌機</text>
+  <text x="50" y="245" font-size="10.5" fill="#636366">home-pc.ts.net · 在線</text>
+
+  <!-- Host Item 4 (Cert Warning Triangle) -->
+  <rect x="22" y="262" width="216" height="52" rx="9" fill="transparent"/>
+  <path d="M38 278 L43 287 H33 Z" fill="#B24800"/>
+  <text x="50" y="286" font-size="12.5" font-weight="600" fill="#1D1F24">區網測試機</text>
+  <text x="50" y="303" font-size="10.5" fill="#B24800">192.168.1.88:7443 · 憑證未驗證</text>
+
+  <!-- Host Item 5 (Offline Hollow Circle) -->
+  <rect x="22" y="320" width="216" height="52" rx="9" fill="transparent"/>
+  <circle cx="38" cy="340" r="4.2" fill="none" stroke="#8E8E93" stroke-width="1.6"/>
+  <text x="50" y="344" font-size="12.5" font-weight="500" fill="#636366">出差筆電</text>
+  <text x="50" y="361" font-size="10.5" fill="#8E8E93">thinkpad.ts.net · 離線</text>
+
+  <!-- Sidebar Footer hint -->
+  <line x1="24" y1="436" x2="236" y2="436" stroke="#E5E7EB" stroke-width="1"/>
+  <text x="28" y="458" font-size="10.5" fill="#636366">拖放檔案到主機即可傳送</text>
+  <text x="28" y="473" font-size="10" fill="#8E8E93">Ctrl+Shift+B 收起列表</text>
+
+  <!-- Top Tab Bar (Right Side) -->
+  <rect x="247" y="13" width="558" height="43" fill="#F5F5F7"/>
+  <!-- Collapse Sidebar Button -->
+  <rect x="256" y="22" width="26" height="24" rx="6" fill="#E5E7EB" fill-opacity="0.6"/>
+  <rect x="262" y="27" width="14" height="14" rx="2.5" fill="none" stroke="#3A3A3C" stroke-width="1.4"/>
+  <line x1="267" y1="27" x2="267" y2="41" stroke="#3A3A3C" stroke-width="1.4"/>
+
+  <!-- Active Tab -->
+  <path d="M292 56 V24 A7 7 0 0 1 299 17 H426 A7 7 0 0 1 433 24 V56 Z" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1"/>
+  <rect x="293" y="54" width="139" height="4" fill="#FFFFFF"/>
+  <circle cx="307" cy="36" r="3.8" fill="#008932"/>
+  <text x="317" y="40" font-size="12" font-weight="600" fill="#0F172A">公司開發機</text>
+  <path d="M416 32 l6 6 M422 32 l-6 6" stroke="#636366" stroke-width="1.4" stroke-linecap="round"/>
+
+  <!-- Second Tab -->
+  <rect x="441" y="21" width="128" height="28" rx="7" fill="transparent"/>
+  <circle cx="454" cy="35" r="3.8" fill="#008932"/>
+  <text x="464" y="39" font-size="12" font-weight="500" fill="#636366">家裡主桌機</text>
+  <path d="M552 31 l6 6 M558 31 l-6 6" stroke="#8E8E93" stroke-width="1.3" stroke-linecap="round"/>
+
+  <!-- Right Action: Transfer Files Button -->
+  <rect x="706" y="21" width="88" height="26" rx="7" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1"/>
+  <path d="M718 36 v-6 m-3 3 l3-3 l3 3 M726 30 v6 m-3-3 l3 3 l3-3" fill="none" stroke="#1E6EF4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="735" y="38" font-size="11.5" font-weight="600" fill="#1D1F24">傳輸檔案</text>
+
+  <!-- Remote Desktop Viewport -->
+  <rect x="256" y="66" width="540" height="408" rx="10" fill="url(#screenBg)"/>
+
+  <!-- Simulated Remote Desktop Windows inside Viewport -->
+  <!-- Remote Top Status Pill -->
+  <rect x="356" y="80" width="340" height="26" rx="13" fill="#0F172A" fill-opacity="0.78" stroke="#334155" stroke-width="1"/>
+  <circle cx="372" cy="93" r="3.5" fill="#34D399"/>
+  <text x="382" y="97" font-size="11" fill="#E2E8F0">已鎖定快捷鍵 · Win / Alt+Tab 送到遠端 · 連按右 Ctrl 釋放</text>
+
+  <!-- Remote Code Editor Mockup -->
+  <rect x="278" y="122" width="316" height="234" rx="8" fill="#111827" stroke="#334155" stroke-width="1"/>
+  <rect x="278" y="122" width="316" height="26" rx="8" fill="#1F2937"/>
+  <circle cx="292" cy="135" r="3.5" fill="#EF4444"/>
+  <circle cx="304" cy="135" r="3.5" fill="#F59E0B"/>
+  <circle cx="316" cy="135" r="3.5" fill="#10B981"/>
+  <text x="334" y="139" font-size="10.5" fill="#9CA3AF">src/workspace.rs — VS Code</text>
+  <!-- Code lines -->
+  <rect x="294" y="164" width="64" height="7" rx="3" fill="#60A5FA" fill-opacity="0.85"/>
+  <rect x="366" y="164" width="96" height="7" rx="3" fill="#E2E8F0" fill-opacity="0.7"/>
+  <rect x="310" y="182" width="110" height="7" rx="3" fill="#34D399" fill-opacity="0.8"/>
+  <rect x="428" y="182" width="72" height="7" rx="3" fill="#94A3B8" fill-opacity="0.6"/>
+  <rect x="310" y="200" width="84" height="7" rx="3" fill="#A78BFA" fill-opacity="0.8"/>
+  <rect x="402" y="200" width="132" height="7" rx="3" fill="#E2E8F0" fill-opacity="0.5"/>
+  <rect x="326" y="218" width="150" height="7" rx="3" fill="#38BDF8" fill-opacity="0.75"/>
+  <rect x="310" y="236" width="90" height="7" rx="3" fill="#F472B6" fill-opacity="0.7"/>
+  <rect x="408" y="236" width="118" height="7" rx="3" fill="#E2E8F0" fill-opacity="0.5"/>
+  <rect x="294" y="254" width="54" height="7" rx="3" fill="#60A5FA" fill-opacity="0.8"/>
+
+  <!-- Remote Terminal Card -->
+  <rect x="520" y="206" width="254" height="176" rx="8" fill="#0B1120" stroke="#34D399" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="520" y="206" width="254" height="24" rx="8" fill="#1E293B"/>
+  <text x="534" y="222" font-size="10.5" font-weight="600" fill="#E2E8F0">Terminal · PowerShell</text>
+  <text x="534" y="249" font-size="11" font-family="Consolas,Menlo,monospace" fill="#34D399">$ cargo test --workspace</text>
+  <text x="534" y="268" font-size="10.5" font-family="Consolas,Menlo,monospace" fill="#94A3B8">running 42 tests</text>
+  <text x="534" y="286" font-size="10.5" font-family="Consolas,Menlo,monospace" fill="#34D399">test result: ok. 42 passed</text>
+  <text x="534" y="308" font-size="11" font-family="Consolas,Menlo,monospace" fill="#34D399">$ _</text>
+
+  <!-- Remote Floating Badge Bottom Right -->
+  <rect x="614" y="428" width="168" height="32" rx="8" fill="url(#cardGlow)" stroke="#34D399" stroke-opacity="0.4" stroke-width="1"/>
+  <circle cx="630" cy="444" r="4" fill="#34D399"/>
+  <text x="642" y="448" font-size="11" font-weight="600" fill="#F8FAFC">WebRTC · 直連 8 ms</text>
+
+  <!-- Remote Taskbar -->
+  <rect x="256" y="442" width="540" height="32" rx="0" fill="#0F172A" fill-opacity="0.55"/>
+  <rect x="444" y="451" width="16" height="14" rx="3" fill="#38BDF8"/>
+  <rect x="470" y="451" width="16" height="14" rx="3" fill="#34D399"/>
+  <rect x="496" y="451" width="16" height="14" rx="3" fill="#A78BFA"/>
+  <rect x="522" y="451" width="16" height="14" rx="3" fill="#F59E0B"/>
+</svg>
