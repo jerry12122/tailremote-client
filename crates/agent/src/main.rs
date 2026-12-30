@@ -9,8 +9,8 @@ use axum::{
     extract::{ConnectInfo, DefaultBodyLimit, Request, State},
     http::{header, HeaderMap, StatusCode},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Response},
-    routing::{delete, get, patch, post},
+    response::{IntoResponse, Response},
+    routing::{delete, get, post},
     Json, Router,
 };
 use axum_server::tls_rustls::RustlsConfig;
@@ -28,7 +28,7 @@ use std::{
 };
 
 const USAGE: &str = "用法：
-  tailremoted serve [--listen <IP 或介面名稱>]... [--port 7444] [--no-files] [--no-terminal] [--screen rk]
+  tailremoted serve [--listen <IP 或介面名稱>]... [--port 7444] [--no-files] [--no-terminal] [--screen]
   tailremoted set-password        從終端機或標準輸入讀一行
   tailremoted token [--revoke]    給 agent 用的另一組密碼
   tailremoted fingerprint         憑證指紋
@@ -41,7 +41,7 @@ pub struct App {
     dir: PathBuf,
     sessions: Mutex<Sessions>,
     pub terminals: shell::Terminals,
-    pub screen: Option<screen::Screen>,
+    pub screen: bool,
     files: bool,
     terminal: bool,
 }
@@ -147,15 +147,6 @@ fn signed(app: &App, config: &Config) -> Reply {
 const PLAIN: &str = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>TailRemote</title>\
     <body style='font:15px system-ui;padding:2em;background:#1e1e1e;color:#ddd'>";
 
-/// 有畫面的主機：登入前給密碼頁，登入後給觀看頁。
-async fn home_page(State(app): State<Shared>, headers: HeaderMap) -> Html<String> {
-    Html(match &app.screen {
-        None => format!("{PLAIN}<h3>這台主機沒有畫面</h3><p>請在 TailRemote Client 的主機選單開「遠端檔案與終端機」。</p>"),
-        Some(_) if signed_in(&app, &headers) => screen::VIEWER.to_string(),
-        Some(_) => format!("{PLAIN}{}", screen::LOGIN),
-    })
-}
-
 fn router(app: Shared) -> Router {
     Router::new()
         .route("/api/fs/list", get(fs::list))
@@ -163,9 +154,6 @@ fn router(app: Shared) -> Router {
         .route("/api/fs/write", post(fs::write).layer(DefaultBodyLimit::disable()))
         .route("/api/fs/mkdir", post(fs::mkdir))
         .route("/api/exec", post(shell::exec))
-        .route("/ws", get(screen::input))
-        .route("/whep", post(screen::whep))
-        .route("/whep/{*rest}", patch(screen::whep).delete(screen::whep))
         .route("/api/term", post(shell::open))
         .route("/api/term/{id}", delete(shell::close))
         .route("/api/term/{id}/output", get(shell::output))
@@ -173,7 +161,9 @@ fn router(app: Shared) -> Router {
         .route("/api/term/{id}/resize", post(shell::resize))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
         .route("/api/auth", post(login))
-        .route("/", get(home_page))
+        // 其餘交給畫面主機，認證在 proxy 裡做
+        .fallback(screen::proxy)
+        .layer(DefaultBodyLimit::disable())
         .with_state(app)
 }
 
@@ -244,7 +234,7 @@ async fn serve(dir: PathBuf, args: &[String]) -> Result<(), String> {
             "--port" => port = args.next().and_then(|p| p.parse().ok()).ok_or(USAGE)?,
             "--no-files" => files = false,
             "--no-terminal" => terminal = false,
-            "--screen" if args.next().is_some_and(|kind| kind == "rk") => screen = true,
+            "--screen" => screen = true,
             _ => return Err(USAGE.into()),
         }
     }
@@ -254,11 +244,7 @@ async fn serve(dir: PathBuf, args: &[String]) -> Result<(), String> {
     let (cert, key) = identity(&dir).map_err(|e| format!("無法建立憑證：{e}"))?;
     let print = fingerprint(&cert).unwrap_or_default();
     let tls = tls_config(&cert, &key).map_err(|e| format!("憑證讀不了：{e}"))?;
-    let screen = screen.then(screen::Screen::open).transpose().map_err(|e| format!("無法開啟 /dev/uinput：{e}"))?;
     let app = Arc::new(App { dir, sessions: Mutex::default(), terminals: Default::default(), screen, files, terminal });
-    if app.screen.is_some() {
-        tokio::spawn(screen::adapt(app.clone()));
-    }
     let sweeper = app.clone();
     tokio::spawn(async move {
         loop {

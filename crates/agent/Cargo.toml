@@ -9,7 +9,8 @@ description = "無畫面的受控端：讓 TailRemote Client 傳檔案、開終�
 [workspace]
 
 [dependencies]
-axum = { version = "0.8", features = ["ws"] }
+axum = "0.8"
+hyper = { version = "1", features = ["client", "http1"] }
 axum-server = { version = "0.7", default-features = false, features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
