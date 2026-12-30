@@ -11,12 +11,10 @@ pub const TIMEOUT: Duration = Duration::from_secs(2);
 pub async fn run(app: AppHandle) {
     let state = app.state::<AppState>();
     let limit = Arc::new(Semaphore::new(64));
-    let mut everything = true;
     loop {
         if !state.is_visible() {
             state.prober.retain(|_| false);
             state.reprobe.notified().await;
-            everything = true;
             continue;
         }
         let hosts = state.list();
@@ -24,10 +22,6 @@ pub async fn run(app: AppHandle) {
         state.prober.retain(|url| hosts.iter().any(|h| h.url == url));
         let mut jobs = JoinSet::new();
         for host in hosts {
-            // Tailscale 已經說離線的裝置，等下次更新清單再試，不用每 10 秒白等一次逾時
-            if !everything && host.tailnet_online == Some(false) {
-                continue;
-            }
             let Ok(url) = Url::parse(&host.url) else { continue };
             let (prober, limit) = (state.prober.clone(), limit.clone());
             jobs.spawn(async move {
@@ -50,6 +44,6 @@ pub async fn run(app: AppHandle) {
                 let _ = app.emit_to(HUB, "health", changed);
             }
         }
-        everything = time::timeout(Duration::from_secs(10), state.reprobe.notified()).await.is_ok();
+        let _ = time::timeout(Duration::from_secs(10), state.reprobe.notified()).await;
     }
 }

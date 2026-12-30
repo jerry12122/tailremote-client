@@ -163,10 +163,6 @@
 
   footer { @apply shrink-0 truncate px-3 py-1.5 text-[11px]/[14px]; color: var(--text2); background: var(--bar); border-top: 1px solid var(--line); min-height: 27px; }
 
-  #skeleton { @apply px-3.5 pt-3; }
-  #skeleton i { @apply my-4 block h-3 rounded; background: var(--fill); animation: fade 1.4s ease-in-out infinite alternate; }
-  #skeleton i:nth-child(odd) { width: 62%; }
-  #skeleton i:nth-child(even) { width: 44%; }
 
   #empty { @apply mx-auto flex min-h-full max-w-72 flex-col items-center justify-center gap-1.5 p-6 text-center; color: var(--text2); }
   :is(#empty:not([hidden]), #stage) > .icon { @apply mb-1 size-8 shrink-0; stroke-width: 1; }
@@ -243,7 +239,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { transition: none !important; }
-  .row .status, .tab > .icon, #skeleton i, dialog[open], dialog[open]::backdrop { animation: none !important; }
+  .row .status, .tab > .icon, dialog[open], dialog[open]::backdrop { animation: none !important; }
   .spin .icon, .spinner { animation: fade 1s ease-in-out infinite alternate !important; }
 }
 @media (forced-colors: active) {

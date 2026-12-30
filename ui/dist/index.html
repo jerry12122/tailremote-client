@@ -36,16 +36,12 @@
       <button id="refresh" class="tool" type="button" title="重新檢查所有主機" aria-label="重新整理"><svg class="icon"><use href="#i-refresh" /></svg></button>
       <button id="add" class="tool" type="button" title="手動新增主機" aria-label="新增主機"><svg class="icon"><use href="#i-add" /></svg></button>
     </header>
-    <button id="machine" type="button" aria-current="false"><svg class="icon"><use href="#i-machine" /></svg>本機（密碼與被控）</button>
+    <button id="machine" type="button" aria-current="false"><svg class="icon"><use href="#i-machine" /></svg>本機與密碼</button>
     <div id="notices"></div>
     <div id="hosts">
-      <div id="skeleton" role="status" aria-label="正在讀取主機"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="empty" hidden></div>
       <div id="list" role="grid" aria-label="主機" hidden>
-        <h2 id="h-manual" hidden>手動新增</h2>
-        <div id="manual" role="rowgroup" aria-labelledby="h-manual"></div>
-        <h2 id="h-tailnet" hidden>Tailscale</h2>
-        <div id="tailnet" role="rowgroup" aria-labelledby="h-tailnet"></div>
+        <div id="rows" role="rowgroup"></div>
       </div>
     </div>
     <footer id="footer" aria-live="polite"></footer>

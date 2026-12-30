@@ -7,7 +7,6 @@ export interface Host {
   originalName: string;
   url: string;
   detail: string;
-  manual: boolean;
   capture: boolean;
   allowInvalidCert: boolean;
   hasCredential: boolean;
@@ -53,7 +52,6 @@ export interface Job {
 
 export interface Snapshot {
   hosts: Host[];
-  tailnet: { state: 'loading' | 'ok' | 'missing' | 'notRunning' | 'failed'; detail?: string };
   platform: string;
   captureReady: boolean;
 }

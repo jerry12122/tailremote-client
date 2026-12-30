@@ -40,45 +40,25 @@ async function refresh() {
   refreshing = false;
 }
 
-/** Tailscale 有問題時的說明：[標題, 怎麼處理] */
-function problem(s: Snapshot): [string, string] | null {
-  switch (s.tailnet.state) {
-    case 'missing':
-      return ['找不到 Tailscale', '安裝 Tailscale 後重新檢查，或手動新增主機。'];
-    case 'notRunning':
-      return s.tailnet.detail === 'NeedsLogin'
-        ? ['Tailscale 還沒登入', '登入 Tailscale 後重新檢查，或手動新增主機。']
-        : ['Tailscale 沒有連線', '連上 Tailscale 後重新檢查，或手動新增主機。'];
-    case 'failed':
-      return ['讀不到 Tailscale 主機', s.tailnet.detail ?? ''];
-    default:
-      return null;
-  }
-}
-
 const notice = (text: string, action: HTMLElement) =>
   el('div', { className: 'notice', attrs: { role: 'status' } }, icon('i-warn'), el('span', {}, text), action);
 
 let shownNotices = '';
 function renderNotices(s: Snapshot) {
-  const trouble = s.hosts.length ? problem(s) : null;
-  const key = JSON.stringify([trouble, s.captureReady]);
+  const key = String(s.captureReady);
   if (key === shownNotices) return;
   shownNotices = key;
   $('notices').replaceChildren(
     ...(s.captureReady
       ? []
       : [notice('要把 Cmd+Tab 等快捷鍵送到遠端，請在「輔助使用」允許 TailRemote Client。', button('打開設定', () => attempt(() => invoke('open_accessibility_settings'))))]),
-    ...(trouble ? [notice(`${trouble[0]}。${trouble[1]}`, button('重新檢查', refresh))] : []),
   );
 }
 
 function renderEmpty(s: Snapshot) {
   const query = filter.value.trim();
-  const loading = !s.hosts.length && s.tailnet.state === 'loading';
-  const none = !loading && !(s.hosts.length && list.visible().length);
-  $('skeleton').hidden = !loading;
-  $('list').hidden = loading || none;
+  const none = !(s.hosts.length && list.visible().length);
+  $('list').hidden = none;
   const box = $('empty');
   box.hidden = !none;
   if (!none) return box.replaceChildren();
@@ -86,13 +66,11 @@ function renderEmpty(s: Snapshot) {
     box.replaceChildren(icon('i-search'), el('h3', {}, `沒有符合「${query}」的主機`), el('div', {}, button('清除搜尋', clearFilter)));
     return;
   }
-  const trouble = problem(s);
-  const [title, text] = trouble ?? ['還沒有主機', '在遠端電腦啟動 TailRemote 後重新檢查，或手動新增主機。'];
   box.replaceChildren(
-    icon(trouble ? 'i-warn' : 'i-host'),
-    el('h3', {}, title),
-    el('p', {}, text),
-    el('div', {}, button('重新檢查', refresh), button('新增主機…', newHost, 'main')),
+    icon('i-host'),
+    el('h3', {}, '還沒有主機'),
+    el('p', {}, '在遠端電腦啟動 TailRemote，再用它的 IP 位址新增。'),
+    el('div', {}, button('新增主機…', newHost, 'main')),
   );
 }
 
@@ -307,6 +285,7 @@ window.addEventListener('keydown', (e) => {
       if (id) void shell.close(id);
     },
     n: newHost,
+    ',': () => $('machine').click(),
     r: () => void refresh(),
     i: () => {
       const host = list.current();

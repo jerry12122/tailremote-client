@@ -12,29 +12,42 @@ const bytes = (n: number) => {
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${units[i]}`;
 };
 
-function ask(title: string, text: string, ok: string, input?: HTMLInputElement): Promise<boolean> {
+/** 破壞性的動作用 `danger`，焦點放在取消，按 Enter 不會誤觸。 */
+export function ask(title: string, text: string, ok: string, { input, danger = false }: { input?: HTMLInputElement; danger?: boolean } = {}): Promise<boolean> {
   const sheet = $<HTMLDialogElement>('ask');
   return new Promise((done) => {
     const close = (answer: boolean) => {
       sheet.close();
       done(answer);
     };
-    sheet.replaceChildren(
-      el('h2', {}, title),
-      el('p', {}, text),
-      ...(input ? [input] : []),
-      el('div', {}, button('取消', () => close(false)), button(ok, () => close(true), 'main')),
+    const cancel = button('取消', () => close(false));
+    const confirm = el('button', { className: danger ? 'btn danger' : 'btn main' }, ok);
+    const form = el('form', {},
+      el('h3', {}, title),
+      el('p', { className: 'lead' }, text),
+      ...(input ? [el('div', { className: 'fieldset' }, input)] : []),
+      el('div', { className: 'actions' }, cancel, confirm),
     );
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      close(true);
+    };
+    sheet.replaceChildren(form);
     sheet.oncancel = () => done(false);
     sheet.showModal();
+    (input ?? (danger ? cancel : confirm)).focus();
   });
 }
+
+let paneCount = 0;
 
 class Pane {
   listing: Listing = { path: '', drives: [], entries: [] };
   selected = new Set<string>();
   other!: Pane;
   private anchor = 0;
+  private cursor = -1;
+  private readonly prefix = `entry${++paneCount}-`;
   private root: HTMLElement;
   readonly list: HTMLElement;
   private path: HTMLInputElement;
@@ -79,11 +92,17 @@ class Pane {
     return at < 0 ? this.listing.path : trimmed.slice(0, at + 1);
   }
 
+  private note(text: string) {
+    this.list.replaceChildren(el('li', { className: 'empty', attrs: { role: 'presentation' } }, text));
+  }
+
   async open(path: string) {
+    if (!this.listing.entries.length) this.note('讀取中…');
     try {
       this.listing = await invoke<Listing>(this.remote ? 'tool_list' : 'local_list', { id: this.view.id, path });
     } catch (e) {
       this.view.say(String(e));
+      if (!this.listing.entries.length) this.note(`讀不到這個資料夾：${e}`);
       return;
     }
     this.listing.entries.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
@@ -91,6 +110,8 @@ class Pane {
     this.drive.replaceChildren(...this.listing.drives.map((d) => el('option', { value: d }, d)));
     this.drive.value = this.listing.drives.find((d) => this.listing.path.toUpperCase().startsWith(d.toUpperCase())) ?? '';
     this.selected.clear();
+    this.cursor = -1;
+    this.list.removeAttribute('aria-activedescendant');
     this.render();
     this.view.say(this.listing.truncated ? '項目太多，只列出前面一部分' : '');
   }
@@ -98,33 +119,51 @@ class Pane {
   private render() {
     this.list.replaceChildren(
       ...this.listing.entries.map((entry, i) => {
-        const row = el('li', { attrs: { role: 'option', 'aria-selected': String(this.selected.has(entry.name)) } },
+        const row = el('li', { id: this.prefix + i, className: entry.hidden ? 'dim' : '', attrs: { role: 'option', 'aria-selected': String(this.selected.has(entry.name)) } },
           el('span', {}, entry.dir ? `${entry.name}\\` : entry.name),
           el('span', {}, entry.dir ? '' : bytes(entry.size)),
         );
-        if (entry.hidden) row.style.opacity = '0.55';
         row.onclick = (e) => this.pick(i, e.ctrlKey || e.metaKey, e.shiftKey);
         row.ondblclick = () => {
           if (entry.dir) void this.open(this.join(entry.name));
         };
         row.onpointerdown = (e) => {
           if (e.button) return;
-          const { clientX, clientY } = e;
-          window.addEventListener(
-            'pointerup',
-            (up) => {
-              if (Math.hypot(up.clientX - clientX, up.clientY - clientY) < 8) return;
-              if (document.elementFromPoint(up.clientX, up.clientY)?.closest('.entries') !== this.other.list) return;
-              if (!this.selected.has(entry.name)) this.pick(i, false, false);
-              void this.view.transfer(this);
-            },
-            { once: true },
-          );
+          this.drag(e, i);
         };
         return row;
       }),
     );
+    if (!this.listing.entries.length) this.note('資料夾是空的');
     this.copy.disabled = !this.selected.size;
+  }
+
+  private drag(start: PointerEvent, i: number) {
+    let ghost: HTMLElement | undefined;
+    const over = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest('.entries') === this.other.list;
+    const move = (e: PointerEvent) => {
+      if (!ghost) {
+        if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 8) return;
+        const name = this.listing.entries[i].name;
+        if (!this.selected.has(name)) this.pick(i, false, false);
+        ghost = el('div', { className: 'ghost' }, this.selected.size > 1 ? `${this.selected.size} 個項目` : name);
+        document.body.append(ghost);
+      }
+      ghost.style.translate = `${e.clientX + 12}px ${e.clientY + 8}px`;
+      this.other.list.classList.toggle('drop', over(e));
+    };
+    const end = (e: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      this.other.list.classList.remove('drop');
+      if (!ghost) return;
+      ghost.remove();
+      if (e.type === 'pointerup' && over(e)) void this.view.transfer(this);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
 
   private pick(i: number, toggle: boolean, range: boolean) {
@@ -138,6 +177,8 @@ class Pane {
       else this.selected.add(names[i]);
       this.anchor = i;
     }
+    this.cursor = i;
+    this.list.setAttribute('aria-activedescendant', this.prefix + i);
     // 只改狀態不重畫，雙擊和拖曳才不會斷掉
     [...this.list.children].forEach((row, at) => row.setAttribute('aria-selected', String(this.selected.has(names[at]))));
     this.copy.disabled = !this.selected.size;
@@ -148,9 +189,8 @@ class Pane {
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (step !== undefined && last >= 0) {
       e.preventDefault();
-      const from = this.selected.size ? this.listing.entries.findIndex((x) => this.selected.has(x.name)) : -1;
-      const next = Math.max(0, Math.min(last, from + step));
-      this.pick(next, false, false);
+      const next = Math.max(0, Math.min(last, this.cursor + step));
+      this.pick(next, false, e.shiftKey && this.cursor >= 0);
       this.list.children[next].scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       const only = this.listing.entries.find((x) => this.selected.has(x.name));
@@ -167,7 +207,7 @@ class Pane {
 
   private async newFolder() {
     const input = el('input', { type: 'text', maxLength: 200, attrs: { 'aria-label': '資料夾名稱' } });
-    if (!(await ask('新資料夾', this.listing.path, '建立', input))) return;
+    if (!(await ask('新資料夾', this.listing.path, '建立', { input }))) return;
     const name = input.value.trim();
     if (!name || /[\\/:*?"<>|]/.test(name)) return void this.view.say('資料夾名稱不能用這些字元：\\ / : * ? " < > |');
     try {
@@ -202,6 +242,13 @@ export class Tools {
     this.local.other = this.remote;
     this.remote.other = this.local;
     this.screen.loadAddon(this.fit);
+    // 有選取時 Ctrl+C 是複製，沒選取才送中斷給遠端
+    this.screen.attachCustomKeyEventHandler((e) => {
+      if (e.type !== 'keydown' || !(e.ctrlKey || e.metaKey) || e.code !== 'KeyC' || !this.screen.hasSelection()) return true;
+      e.preventDefault();
+      void navigator.clipboard.writeText(this.screen.getSelection()).then(() => this.screen.clearSelection());
+      return false;
+    });
     this.screen.onData((data) => void this.send(data));
     this.screen.onResize(({ cols, rows }) => {
       if (this.term) void invoke('term_resize', { id, term: this.term, cols, rows }).catch(() => {});
@@ -240,7 +287,7 @@ export class Tools {
     if (this.busy || !items.length || !to.listing.path) return;
     const taken = new Set(to.listing.entries.map((e) => e.name.toLowerCase()));
     const clash = items.filter((e) => taken.has(e.name.toLowerCase()));
-    if (clash.length && !(await ask('要覆蓋嗎？', `目的地已經有 ${clash.map((e) => e.name).join('、')}。`, '覆蓋'))) return;
+    if (clash.length && !(await ask('要覆蓋嗎？', `目的地已經有 ${clash.map((e) => e.name).join('、')}。`, '覆蓋', { danger: true }))) return;
     this.busy = true;
     this.progress.hidden = false;
     let done = 0;

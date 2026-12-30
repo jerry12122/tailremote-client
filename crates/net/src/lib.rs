@@ -1,10 +1,9 @@
-//! 主控台和指令列共用的部分：連線、檢查主機、讀 Tailscale 清單、存取碼。
+//! 主控台和指令列共用的部分：連線、檢查主機、存取碼。
 pub mod http;
 pub mod pins;
 pub mod probe;
 pub mod remote;
 pub mod secrets;
-pub mod tailnet;
 pub mod transfer;
 pub mod upload;
 

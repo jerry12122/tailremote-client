@@ -7,4 +7,3 @@ pub mod keys;
 pub mod router;
 pub mod store;
 pub mod tabs;
-pub mod tailscale;

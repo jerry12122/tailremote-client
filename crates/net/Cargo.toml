@@ -3,7 +3,7 @@ name = "trc-net"
 version = "0.5.0"
 edition = "2021"
 license = "AGPL-3.0-only"
-description = "主控台和指令列共用的連線、Tailscale 清單和存取碼"
+description = "主控台和指令列共用的連線和存取碼"
 
 [dependencies]
 trc-core = { path = "../core" }

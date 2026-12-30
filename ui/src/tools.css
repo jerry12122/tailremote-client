@@ -22,6 +22,12 @@
 .pane li span:last-child { color: var(--text2); font-variant-numeric: tabular-nums; }
 .pane li[aria-selected="true"] { background: var(--accent); color: #fff; }
 .pane li[aria-selected="true"] span:last-child { color: inherit; }
+/* 焦點不在這一欄時選取變灰，看得出鍵盤在哪一邊 */
+.pane .entries:not(:focus-within) li[aria-selected="true"] { background: var(--fill); color: var(--text); }
+.pane li.dim span:first-child { color: var(--text2); }
+.pane li[aria-selected="true"].dim span:first-child { color: inherit; }
+.pane li.empty span, .pane li.empty { color: var(--text2); justify-content: center; }
+.ghost { position: fixed; top: 0; left: 0; z-index: 10; max-width: 16rem; padding: 3px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 6px; background: var(--accent); color: #fff; pointer-events: none; }
 .screen { flex: 1; min-height: 0; padding: 6px; background: #1e1e1e; }
 /* 這台電腦 */
 #machine-content { flex: 1; overflow: auto; padding: 4px 16px 16px; }
@@ -31,6 +37,12 @@
 .machine code { padding: 3px 8px; border-radius: 6px; background: var(--fill); user-select: text; overflow-wrap: anywhere; }
 .machine form { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .machine form input { width: 260px; }
-.machine label { display: flex; gap: 8px; align-items: center; }
+.machine label { display: flex; gap: 8px; align-items: center; min-height: 20px; }
+.machine label.stack { flex-direction: column; align-items: flex-start; gap: 4px; }
+.machine .error { margin: 0; color: var(--red); }
 .machine section > div { display: flex; gap: 8px; }
 #machine-page footer { min-height: 28px; padding: 4px 16px; border-top: 1px solid var(--line); }
+@media (forced-colors: active) {
+  .pane li[aria-selected="true"], #views button[aria-pressed="true"], #machine[aria-current="true"] { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  .pane li[aria-selected="true"] span { color: HighlightText !important; }
+}

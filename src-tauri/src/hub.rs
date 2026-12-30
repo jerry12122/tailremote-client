@@ -52,7 +52,7 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// 看不到主機列表時（最小化，或收起列表只看遠端），不查 Tailscale、不檢查主機；看得到時馬上更新。
+/// 看不到主機列表時（最小化，或收起列表只看遠端），不檢查主機；看得到時馬上更新。
 pub fn update_visible(app: &AppHandle, window: &Window) {
     if window.label() != MAIN {
         return;
@@ -87,7 +87,7 @@ pub fn host_menu(app: &AppHandle, host: &Host, open: Option<bool>, tab: bool) ->
     }
     if tab {
         menu.append(&item("others", "關閉其他分頁")?)?;
-    } else if host.manual {
+    } else {
         menu.append_items(&[&line()?, &item("remove", "移除…")?])?;
     }
     Ok(menu)

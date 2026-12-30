@@ -7,7 +7,7 @@ use crate::{
     transfers::{self, Summary, TRANSFERS},
     workspace::{self, Layout},
 };
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State, Webview};
 use trc_core::hosts::{window_label, Prefs};
 use trc_net::{secrets, transfer::View, upload::Destination};
@@ -28,14 +28,10 @@ pub fn snapshot(view: Webview, state: State<AppState>) -> Result<Snapshot> {
     Ok(state.snapshot())
 }
 
-/// 等清單真的更新完才回來，畫面上的轉圈才有意義。
 #[tauri::command]
-pub async fn refresh(view: Webview, app: AppHandle) -> Result<()> {
+pub fn refresh(view: Webview, state: State<AppState>) -> Result<()> {
     hub_only(&view)?;
-    let state = app.state::<AppState>();
-    let scanned = state.scanned.notified();
     state.wake();
-    let _ = tokio::time::timeout(Duration::from_secs(8), scanned).await;
     Ok(())
 }
 

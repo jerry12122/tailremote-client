@@ -1,8 +1,10 @@
 //! 主機清單與每台主機的設定（`hosts.json`）。密碼不在這裡，只記「有沒有存」。
-use crate::tailscale::{Peer, DEFAULT_PORT};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use url::Url;
+
+/// TailRemote 區網直連的 HTTPS 埠
+pub const DEFAULT_PORT: u16 = 7444;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Manual {
@@ -45,13 +47,10 @@ pub struct HostsFile {
 pub struct Host {
     pub id: String,
     pub name: String,
-    /// 沒改名時的名字：手動新增時填的，或 Tailscale 給的
+    /// 沒改名時的名字：新增時填的
     pub original_name: String,
     pub url: String,
     pub detail: String,
-    pub manual: bool,
-    /// Tailscale 回報的裝置連線狀態；手動主機沒有
-    pub tailnet_online: Option<bool>,
     #[serde(flatten)]
     pub prefs: Prefs,
 }
@@ -112,9 +111,9 @@ impl HostsFile {
         self.manual.len() != before
     }
 
-    /// 手動主機在前，接著是 tailnet 裝置。手改壞的網址直接略過。
-    pub fn merge(&self, peers: &[Peer]) -> Vec<Host> {
-        let manual = self.manual.iter().filter_map(|m| {
+    /// 手改壞的網址直接略過。
+    pub fn list(&self) -> Vec<Host> {
+        let host = |m: &Manual| {
             let url = normalize_url(&m.url).ok()?;
             let id = manual_id(&url);
             Some(Host {
@@ -124,28 +123,9 @@ impl HostsFile {
                 original_name: m.name.clone(),
                 detail: url.origin().ascii_serialization(),
                 url: url.into(),
-                manual: true,
-                tailnet_online: None,
             })
-        });
-        let auto = peers.iter().map(|p| {
-            let id = format!("ts:{}", p.dns);
-            Host {
-                prefs: self.prefs(&id),
-                id,
-                name: p.name.clone(),
-                original_name: p.name.clone(),
-                url: p.url(),
-                detail: [p.dns.as_str(), p.ip.as_str(), p.os.as_str()]
-                    .into_iter()
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" · "),
-                manual: false,
-                tailnet_online: Some(p.online),
-            }
-        });
-        manual.chain(auto).map(Host::named).collect()
+        };
+        self.manual.iter().filter_map(host).map(Host::named).collect()
     }
 }
 
@@ -169,7 +149,7 @@ impl UrlError {
     pub fn message(self) -> &'static str {
         match self {
             Self::Empty => "請輸入主機位址",
-            Self::Invalid => "看不懂這個位址，範例：192.168.1.20:8080 或 https://pc.example.ts.net:7443",
+            Self::Invalid => "看不懂這個位址，範例：192.168.1.20:8080 或 https://192.168.1.20:7444",
             Self::Scheme => "只支援 http 和 https",
             Self::Credentials => "位址裡不要放帳號密碼，請改用「記住存取碼」",
             Self::Duplicate => "這台主機已經在清單裡",
@@ -177,8 +157,9 @@ impl UrlError {
     }
 }
 
-/// 沒寫 scheme 時：沒寫埠或埠是 7443 當成 Tailscale 模式（https），
-/// 其他埠當成 TailRemote 的區網直連模式（它只提供 http）。
+/// 沒寫 scheme 時：沒寫埠或埠是 7444 就是我們的主機（https）；7443 是官方版的
+/// Tailscale 模式（也是 https）；其他埠當成只提供 http 的主機。
+/// 官方版區網直連同樣用 7444 但只有 http，要自己寫 `http://`。
 pub fn normalize_url(input: &str) -> Result<Url, UrlError> {
     let input = input.trim();
     if input.is_empty() {
@@ -195,7 +176,7 @@ pub fn normalize_url(input: &str) -> Result<Url, UrlError> {
                 u.set_port(Some(DEFAULT_PORT)).map_err(|_| UrlError::Invalid)?;
                 u
             }
-            Some(DEFAULT_PORT) => Url::parse(&format!("https://{input}")).map_err(|_| UrlError::Invalid)?,
+            Some(DEFAULT_PORT | 7443) => Url::parse(&format!("https://{input}")).map_err(|_| UrlError::Invalid)?,
             _ => guess,
         }
     };
@@ -232,7 +213,7 @@ pub fn is_window_label(label: &str) -> bool {
     label.strip_prefix("session-").is_some_and(|h| h.len() == 16 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-/// 用名稱、DNS 名稱、IP 或網址找主機，要完全相同（不分大小寫）。
+/// 用名稱、網域名稱、IP 或網址找主機，要完全相同（不分大小寫）。
 /// 找不到回傳空清單，不只一台就全部列出來，不替使用者猜。
 pub fn lookup<'a>(hosts: &'a [Host], query: &str) -> Result<&'a Host, Vec<&'a Host>> {
     let query = query.trim().trim_end_matches('.').to_lowercase();
@@ -255,7 +236,7 @@ pub fn lookup<'a>(hosts: &'a [Host], query: &str) -> Result<&'a Host, Vec<&'a Ho
 fn unique<'a>(hosts: impl Iterator<Item = &'a Host>) -> Vec<&'a Host> {
     let mut found: Vec<&Host> = Vec::new();
     for host in hosts {
-        // 同一個網址手動加過、Tailscale 也有，其實是同一台
+        // hosts.json 手改過可能有兩筆同一個網址，其實是同一台
         if !found.iter().any(|f| f.url_parsed().zip(host.url_parsed()).is_some_and(|(a, b)| same_origin(&a, &b))) {
             found.push(host);
         }
@@ -296,8 +277,10 @@ mod tests {
 
     #[test]
     fn guesses_scheme_from_port() {
-        assert_eq!(norm("pc.tail1.ts.net").unwrap(), "https://pc.tail1.ts.net:7443/");
-        assert_eq!(norm(" pc:7443 ").unwrap(), "https://pc:7443/");
+        assert_eq!(norm("pc.lan").unwrap(), "https://pc.lan:7444/");
+        assert_eq!(norm(" pc:7444 ").unwrap(), "https://pc:7444/");
+        assert_eq!(norm("pc.tail1.ts.net:7443").unwrap(), "https://pc.tail1.ts.net:7443/");
+        assert_eq!(norm("http://192.168.1.20:7444").unwrap(), "http://192.168.1.20:7444/");
         assert_eq!(norm("192.168.1.20:8080").unwrap(), "http://192.168.1.20:8080/");
         assert_eq!(norm("192.168.1.20:80").unwrap(), "http://192.168.1.20/");
         assert_eq!(norm("https://x.test/app?t=1#z").unwrap(), "https://x.test/app");
@@ -314,16 +297,14 @@ mod tests {
     }
 
     #[test]
-    fn add_remove_merge() {
+    fn add_remove_list() {
         let mut f = HostsFile::default();
         let id = f.add("", "192.168.1.20:8080").unwrap();
         assert_eq!(f.add("again", "http://192.168.1.20:8080/x"), Err(UrlError::Duplicate));
         f.set_prefs(&id, Prefs { capture: false, ..Default::default() });
-        let peer = Peer { name: "Office".into(), dns: "o.t.ts.net".into(), ip: "100.1.1.1".into(), os: "windows".into(), online: true };
-        let hosts = f.merge(&[peer]);
-        assert_eq!(hosts.len(), 2);
-        assert!(!hosts[0].prefs.capture && hosts[1].prefs.capture);
-        assert_eq!(hosts[1].detail, "o.t.ts.net · 100.1.1.1 · windows");
+        let hosts = f.list();
+        assert_eq!(hosts.len(), 1);
+        assert!(!hosts[0].prefs.capture);
         // 存檔再讀回來要一樣，而且檔案裡沒有任何密碼欄位
         let json = serde_json::to_string(&f).unwrap();
         assert!(!json.contains("password"));
@@ -343,43 +324,41 @@ mod tests {
     fn renaming_survives_reload_and_can_be_undone() {
         let mut f = HostsFile::default();
         f.add("家裡", "192.168.1.20:8080").unwrap();
-        let peers = |name: &str| {
-            [("nas", "nas.t.ts.net"), (name, "office.t.ts.net")]
-                .map(|(n, dns)| Peer { name: n.into(), dns: dns.into(), ip: String::new(), os: "linux".into(), online: true })
-        };
-        let named = |f: &HostsFile, peer: &str| f.merge(&peers(peer)).into_iter().map(|h| h.name).collect::<Vec<_>>();
-        let before = f.merge(&peers("office"));
+        f.add("office", "192.168.1.21:8080").unwrap();
+        let named = |f: &HostsFile| f.list().into_iter().map(|h| h.name).collect::<Vec<_>>();
+        let before = f.list();
         f.rename(&before[0], " 客廳 ");
-        f.rename(&before[2], "公司\u{202e}\n的電腦");
-        assert_eq!(named(&f, "office"), ["客廳", "nas", "公司的電腦"]);
-        // 重開程式、重新掃描、Tailscale 那邊改名都不影響
+        f.rename(&before[1], "公司\u{202e}\n的電腦");
+        assert_eq!(named(&f), ["客廳", "公司的電腦"]);
+        // 重開程式不影響
         let json = serde_json::to_string(&f).unwrap();
         let mut f: HostsFile = serde_json::from_str(&json).unwrap();
-        assert_eq!(named(&f, "office-2"), ["客廳", "nas", "公司的電腦"]);
         // 改別的設定不會弄丟名字
-        let id = before[2].id.clone();
+        let id = before[1].id.clone();
         f.set_prefs(&id, Prefs { capture: false, ..f.prefs(&id) });
-        let hosts = f.merge(&peers("office"));
+        let hosts = f.list();
         let find = |q: &str| lookup(&hosts, q).map(|h| h.id.as_str()).map_err(|v| v.len());
-        assert_eq!(find("公司的電腦"), Ok("ts:office.t.ts.net"));
-        assert_eq!(find("office"), Ok("ts:office.t.ts.net"));
+        assert_eq!(find("公司的電腦"), Ok("url:http://192.168.1.21:8080"));
+        assert_eq!(find("office"), Ok("url:http://192.168.1.21:8080"));
         assert_eq!(find("家裡"), Ok("url:http://192.168.1.20:8080"));
         // 把另一台改成別台原本的名字：以現在的名字為準
-        f.rename(&hosts[0], "Backup");
-        f.rename(&hosts[2], "家裡");
-        assert_eq!(lookup(&f.merge(&peers("office")), "家裡").unwrap().id, "ts:office.t.ts.net");
+        f.rename(&hosts[0], "office");
+        assert_eq!(lookup(&f.list(), "office").unwrap().id, "url:http://192.168.1.20:8080");
         // 清空就回到原本的名字
         f.rename(&hosts[0], "  ");
-        f.rename(&hosts[2], "office");
-        assert_eq!(named(&f, "office"), ["家裡", "nas", "office"]);
+        f.rename(&hosts[1], "office");
+        assert_eq!(named(&f), ["家裡", "office"]);
         assert!(!serde_json::to_string(&f).unwrap().contains("alias"));
     }
 
     #[test]
     fn hand_edited_alias_is_cleaned() {
-        let f: HostsFile = serde_json::from_str(r#"{"prefs":{"ts:a":{"alias":"\u001b[31m壞\u202e名"},"ts:b":{"alias":"\u202e"}}}"#).unwrap();
-        let peers = ["a", "b"].map(|n| Peer { name: n.into(), dns: n.into(), ip: String::new(), os: String::new(), online: true });
-        let names: Vec<String> = f.merge(&peers).into_iter().map(|h| h.name).collect();
+        let f: HostsFile = serde_json::from_str(
+            r#"{"manual":[{"name":"a","url":"http://a:1"},{"name":"b","url":"http://b:1"}],
+                "prefs":{"url:http://a:1":{"alias":"\u001b[31m壞\u202e名"},"url:http://b:1":{"alias":"\u202e"}}}"#,
+        )
+        .unwrap();
+        let names: Vec<String> = f.list().into_iter().map(|h| h.name).collect();
         assert_eq!(names, ["[31m壞名", "b"]);
     }
 
@@ -395,26 +374,18 @@ mod tests {
     fn finds_hosts_without_guessing() {
         let mut f = HostsFile::default();
         f.add("家裡", "192.168.1.20:8080").unwrap();
-        f.add("office", "https://nas.t.ts.net:7443").unwrap();
+        f.add("office", "https://nas.lan:7444").unwrap();
         f.add("--to", "http://10.0.0.9:9000").unwrap();
-        let peer = |name: &str, dns: &str, ip: &str| Peer {
-            name: name.into(), dns: dns.into(), ip: ip.into(), os: "windows".into(), online: true,
-        };
-        let hosts = f.merge(&[
-            peer("Office", "office.t.ts.net", "100.1.1.1"),
-            peer("NAS", "nas.t.ts.net", "100.1.1.2"),
-        ]);
+        f.add("office", "https://office.lan").unwrap();
+        let hosts = f.list();
         let find = |q: &str| lookup(&hosts, q).map(|h| h.url.as_str()).map_err(|v| v.len());
         assert_eq!(find("家裡"), Ok("http://192.168.1.20:8080/"));
         assert_eq!(find("192.168.1.20"), Ok("http://192.168.1.20:8080/"));
         assert_eq!(find("192.168.1.20:8080"), Ok("http://192.168.1.20:8080/"));
-        assert_eq!(find("100.1.1.1"), Ok("https://office.t.ts.net:7443/"));
-        assert_eq!(find("OFFICE.t.ts.net."), Ok("https://office.t.ts.net:7443/"));
+        assert_eq!(find("NAS.lan."), Ok("https://nas.lan:7444/"));
         assert_eq!(find("--to"), Ok("http://10.0.0.9:9000/"));
-        // 手動的 office 和 Tailscale 的 Office 是兩台，要請使用者選
+        // 兩台同名，要請使用者選
         assert_eq!(find("office"), Err(2));
-        // 同一個網址只算一台，用手動的那筆
-        assert_eq!(find("nas"), Ok("https://nas.t.ts.net:7443/"));
         assert_eq!(lookup(&hosts, "nas").unwrap().name, "office");
         for q in ["", " ", "off", "windows", "o ffice", "office;calc", "*"] {
             assert_eq!(find(q), Err(0), "{q}");

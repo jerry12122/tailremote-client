@@ -90,7 +90,7 @@ impl Workspace {
         self.session(label).map(|s| s.window)
     }
 
-    /// 同一個網址已經開著就回傳它。清單裡可能手動加過一次、Tailscale 又列一次；
+    /// 同一個網址已經開著就回傳它。清單裡可能有兩筆同一個網址；
     /// 同一個網頁開兩份，TailRemote 會把先開的停掉。
     pub fn showing(&self, url: &Url) -> Option<String> {
         self.sessions.lock().unwrap().iter().find(|(_, s)| same_origin(&s.url, url)).map(|(l, _)| l.clone())

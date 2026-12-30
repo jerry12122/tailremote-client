@@ -105,7 +105,6 @@ fn hostile_names_are_only_text() {
     let out = home.run(&["list"]);
     assert!(out.status.success());
     let table = text(&out.stdout);
-    // 跑測試的電腦可能真的有 Tailscale，所以只數自己放的
     assert_eq!(table.lines().filter(|l| l.contains("http://127.0.0.1:1")).count(), EVIL.len(), "{table}");
     assert!(!table.contains('\x1b') && !table.contains('\r'));
 
@@ -169,15 +168,6 @@ fn open_passes_only_the_label() {
         let label = trc_core::hosts::window_label(&format!("url:{url}"));
         assert_eq!(received(), format!("1\n--open={label}\n"));
     }
-    assert!(!home.0.join("pwned").exists());
-
-    // Tailscale 回報的名稱也一樣
-    let status = r#"{"BackendState":"Running","Self":{"DNSName":"me.t.ts.net."},"Peer":{"k":{"HostName":"$(touch pwned)\u001b[2J","DNSName":"evil.t.ts.net.","OS":"windows","Online":true,"TailscaleIPs":["100.1.1.1"]}}}"#;
-    script("tailscale", &format!("#!/bin/sh\n/bin/cat <<'E'\n{status}\nE\n"));
-    let out = home.run(&["open", "100.1.1.1"]);
-    assert!(out.status.success(), "{}", text(&out.stderr));
-    assert!(!text(&out.stdout).contains('\x1b'));
-    assert_eq!(received(), format!("1\n--open={}\n", trc_core::hosts::window_label("ts:evil.t.ts.net")));
     assert!(!home.0.join("pwned").exists());
 }
 

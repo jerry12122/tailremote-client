@@ -95,7 +95,7 @@ const submitButton = (text: string) => {
 export function addHost(expectNew: (on: boolean) => void) {
   const address = el('input', { name: 'address', type: 'text', placeholder: '例如 192.168.1.20:8080', spellcheck: false, autocomplete: 'off' });
   const name = el('input', { name: 'name', type: 'text', placeholder: '沿用位址', maxLength: 80, autocomplete: 'off' });
-  const a = field('位址', address, 'Tailscale 主機填名稱就好。區網直連請加上埠號。');
+  const a = field('位址', address, '填 IP 或電腦名稱就好。官方版請寫完整網址（http://…:7444）。');
   const n = field('顯示名稱（選填）', name, '');
   n.note.remove();
   const submit = submitButton('新增');
@@ -171,7 +171,7 @@ export function editHost(host: Host, platform: string) {
     else sheet.close();
   });
   const actions = [button('取消', () => sheet.close()), submitButton('儲存')];
-  if (host.manual) actions.unshift(button('移除主機…', () => confirmRemove(host), 'danger lead-end'));
+  actions.unshift(button('移除主機…', () => confirmRemove(host), 'danger lead-end'));
   show(sheet, host.name, host.url, [f], actions);
   name.focus({ preventScroll: true });
 }

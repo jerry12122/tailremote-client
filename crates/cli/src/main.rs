@@ -20,7 +20,6 @@ use trc_core::{
 };
 use trc_net::{
     secrets,
-    tailnet::{scan, ScanError},
     upload::{Destination, Error, Uploader},
     Dialer, Health, Prober,
 };
@@ -44,7 +43,7 @@ TailRemote 指令列
   exec、ls --json               輸出 JSON
   get、put --force              覆蓋已經存在的檔案
 
-<主機> 可以是名稱、Tailscale 名稱、IP 或網址，要完整。
+<主機> 可以是名稱、電腦名稱、IP 或網址，要完整。
 新增主機、密碼和憑證設定都在 TailRemote 桌面程式裡。
 exec、ls、get、put 要主機開放權限，而且存過密碼。
 ";
@@ -99,25 +98,17 @@ fn print(text: &str) -> Result<()> {
     }
 }
 
-/// 主機清單，以及讀不到 Tailscale 時的說明。
-async fn hosts() -> Result<(Vec<Host>, Option<String>)> {
+fn hosts() -> Result<Vec<Host>> {
     let file = env::home_dir().ok_or("找不到你的使用者資料夾")?.join(".tailremote-client").join("hosts.json");
     let saved: HostsFile = store::read(&file).map_err(|e| format!("無法讀取 {}：{e}", file.display()))?;
-    let (peers, note) = match scan().await {
-        Ok(peers) => (peers, None),
-        Err(ScanError::Missing) => (Vec::new(), Some("沒有找到 Tailscale，只列出手動新增的主機。".into())),
-        Err(ScanError::NotRunning(s)) => (Vec::new(), Some(format!("Tailscale 沒有連線（{}），只列出手動新增的主機。", clean(&s)))),
-        Err(ScanError::Failed(s)) => (Vec::new(), Some(format!("無法讀取 Tailscale 清單：{}", clean(&s)))),
-    };
-    Ok((saved.merge(&peers), note))
+    Ok(saved.list())
 }
 
 async fn find(query: &str) -> Result<Host> {
-    let (all, note) = hosts().await?;
+    let all = hosts()?;
     lookup(&all, query).cloned().map_err(|found| {
         if found.is_empty() {
-            let note = note.map(|n| format!("\n{n}")).unwrap_or_default();
-            return format!("找不到 {}，用 trc list 看有哪些主機。{note}", clean(query));
+            return format!("找不到 {}，用 trc list 看有哪些主機。", clean(query));
         }
         let list: String = found.iter().map(|h| format!("\n  {}  {}", clean(&h.name), clean(&h.url))).collect();
         format!("有 {} 台符合 {}，請改用網址：{list}", found.len(), clean(query))
@@ -125,7 +116,7 @@ async fn find(query: &str) -> Result<Host> {
 }
 
 async fn list(json: bool) -> Result<()> {
-    let (all, note) = hosts().await?;
+    let all = hosts()?;
     let prober = Arc::new(Prober::new().map_err(|e| e.to_string())?);
     let checks: Vec<_> = all
         .iter()
@@ -143,14 +134,11 @@ async fn list(json: bool) -> Result<()> {
     for (host, check) in all.iter().zip(checks) {
         rows.push((host, check.await.unwrap_or(Health::Offline)));
     }
-    if let Some(note) = note {
-        eprintln!("{note}");
-    }
     if json {
         let rows: Vec<_> = rows
             .iter()
             .map(|(h, health)| {
-                serde_json::json!({ "name": h.name, "url": h.url, "status": health, "source": if h.manual { "manual" } else { "tailscale" } })
+                serde_json::json!({ "name": h.name, "url": h.url, "status": health })
             })
             .collect();
         return print(&format!("{}\n", serde_json::to_string_pretty(&rows).map_err(|e| e.to_string())?));

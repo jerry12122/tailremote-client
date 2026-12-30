@@ -23,7 +23,7 @@ interface Row {
 }
 
 const list = $('list');
-const groups = { manual: $('manual'), tailnet: $('tailnet') };
+const group = $('rows');
 const template = $<HTMLTemplateElement>('row').content.firstElementChild as HTMLElement;
 const collator = new Intl.Collator('zh-Hant', { numeric: true });
 const rows = new Map<string, Row>();
@@ -122,24 +122,19 @@ function layout() {
   const sorted = [...rows.values()];
   if (!frozen) for (const row of sorted) row.rank = HEALTH[row.host.health].rank;
   sorted.sort((a, b) => a.rank - b.rank || collator.compare(a.host.name, b.host.name));
-  const next = { manual: groups.manual.firstElementChild, tailnet: groups.tailnet.firstElementChild };
-  for (const { host, node } of sorted) {
-    const key = host.manual ? 'manual' : 'tailnet';
-    if (next[key] === node) next[key] = node.nextElementSibling;
-    else groups[key].insertBefore(node, next[key]);
+  let next = group.firstElementChild;
+  for (const { node } of sorted) {
+    if (next === node) next = node.nextElementSibling;
+    else group.insertBefore(node, next);
   }
   applyFilter();
 }
 
 function applyFilter() {
-  const count = { manual: 0, tailnet: 0 };
   for (const row of rows.values()) {
     const show = !query || row.search.includes(query);
     if (row.node.hidden === show) row.node.hidden = !show;
-    if (show) count[row.host.manual ? 'manual' : 'tailnet']++;
   }
-  $('h-manual').hidden = !count.manual;
-  $('h-tailnet').hidden = !count.tailnet;
   tabStop();
 }
 

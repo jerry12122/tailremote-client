@@ -1,4 +1,4 @@
-//! 印到終端機的文字。主機名稱、Tailscale 清單和主機的回應都不是自己人寫的。
+//! 印到終端機的文字。主機名稱和主機的回應都不是自己人寫的。
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// 換掉控制字元和會改變文字方向的字元，不讓名稱清畫面、改視窗標題或偽裝成別行。

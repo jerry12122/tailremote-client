@@ -2,7 +2,6 @@
 
 mod capture;
 mod commands;
-mod discovery;
 #[cfg(all(windows, feature = "engine"))]
 mod engine;
 mod fatal;
@@ -112,8 +111,6 @@ fn main() {
             }
             app.manage(tools::Tools::default());
             app.manage(AppState::load(dir, capture::start(&handle), files, label.is_none() && !quiet)?);
-            // 先開始找主機，再建立視窗：WebView 啟動的時間不會白等
-            tauri::async_runtime::spawn(discovery::run(handle.clone()));
             tauri::async_runtime::spawn(probe::run(handle.clone()));
             tauri::async_runtime::spawn(transfers::publish(handle.clone()));
             match label {
@@ -175,10 +172,6 @@ fn requested(args: impl IntoIterator<Item = String>) -> Option<String> {
 /// 照上次的方式開（分頁或獨立視窗）；開不成就顯示主視窗和原因。
 async fn open_requested(app: AppHandle, label: String) {
     let state = app.state::<AppState>();
-    if state.find_label(&label).is_none() {
-        // 還沒讀過 Tailscale 清單，或是剛加入的裝置
-        discovery::once(&app).await;
-    }
     let opened = match state.find_label(&label) {
         Some(host) => session::open(&app, &host.id).await,
         None => Err("清單裡找不到這台主機。".into()),

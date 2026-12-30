@@ -14,7 +14,6 @@ use trc_core::{
     geometry::Geometry,
     hosts::{window_label, Host, HostsFile},
     store,
-    tailscale::Peer,
 };
 use trc_net::{transfer::Transfers, Health, Prober};
 
@@ -24,7 +23,6 @@ pub struct AppState {
     pub device: String,
     pub hosts: Mutex<HostsFile>,
     pub geometry: Mutex<BTreeMap<String, Geometry>>,
-    pub tailnet: Mutex<Tailnet>,
     pub health: Mutex<HashMap<String, Health>>,
     pub prober: Arc<Prober>,
     pub capture: Engine,
@@ -36,29 +34,9 @@ pub struct AppState {
     pub hub_visible: AtomicBool,
     /// 避免快速連點開出兩個同樣的視窗
     pub opening: tokio::sync::Mutex<()>,
-    pub rescan: Notify,
     pub reprobe: Notify,
-    /// 每次讀完 Tailscale 清單通知一次
-    pub scanned: Notify,
     /// 上次送給主控台的內容，一樣就不重送
     published: Mutex<String>,
-}
-
-#[derive(Default)]
-pub struct Tailnet {
-    pub peers: Vec<Peer>,
-    pub status: TailnetStatus,
-}
-
-#[derive(Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase", tag = "state", content = "detail")]
-pub enum TailnetStatus {
-    #[default]
-    Loading,
-    Ok,
-    Missing,
-    NotRunning(String),
-    Failed(String),
 }
 
 #[derive(Serialize, Clone)]
@@ -72,7 +50,6 @@ pub struct HostView {
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     hosts: Vec<HostView>,
-    tailnet: TailnetStatus,
     platform: &'static str,
     /// macOS 還沒給「輔助使用」權限時是 false
     capture_ready: bool,
@@ -85,7 +62,6 @@ impl AppState {
             geometry: Mutex::new(store::load(&dir.join("windows.json"))),
             device: store::device_id(&dir.join("device.json")),
             dir,
-            tailnet: Mutex::default(),
             health: Mutex::default(),
             prober: Arc::new(Prober::new().map_err(std::io::Error::other)?),
             capture,
@@ -94,9 +70,7 @@ impl AppState {
             normal: Mutex::default(),
             hub_visible: AtomicBool::new(hub_visible),
             opening: Default::default(),
-            rescan: Notify::new(),
             reprobe: Notify::new(),
-            scanned: Notify::new(),
             published: Mutex::default(),
         })
     }
@@ -106,13 +80,11 @@ impl AppState {
     }
 
     pub fn wake(&self) {
-        self.rescan.notify_one();
         self.reprobe.notify_one();
     }
 
     pub fn list(&self) -> Vec<Host> {
-        let tailnet = self.tailnet.lock().unwrap();
-        self.hosts.lock().unwrap().merge(&tailnet.peers)
+        self.hosts.lock().unwrap().list()
     }
 
     pub fn find(&self, id: &str) -> Option<Host> {
@@ -149,7 +121,6 @@ impl AppState {
                 .into_iter()
                 .map(|host| HostView { health: health.get(&host.id).copied().unwrap_or_default(), host })
                 .collect(),
-            tailnet: self.tailnet.lock().unwrap().status.clone(),
             platform: std::env::consts::OS,
             capture_ready: crate::capture::ready(),
         }
