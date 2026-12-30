@@ -3201,7 +3201,7 @@ dependencies = [
 
 [[package]]
 name = "tailremote-client"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "core-foundation",
  "core-graphics",
@@ -3795,7 +3795,7 @@ dependencies = [
 
 [[package]]
 name = "trc-cli"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "serde_json",
  "tokio",
@@ -3808,7 +3808,7 @@ dependencies = [
 
 [[package]]
 name = "trc-core"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3817,7 +3817,7 @@ dependencies = [
 
 [[package]]
 name = "trc-net"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "keyring",
