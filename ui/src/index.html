@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TailRemote</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tools.css" />
   </head>
   <body>
     <svg hidden>
@@ -32,10 +33,10 @@
         <input id="filter" type="text" role="searchbox" placeholder="搜尋主機" aria-label="搜尋主機" autocomplete="off" spellcheck="false" />
         <button id="clear" type="button" title="清除搜尋文字" aria-label="清除搜尋文字" hidden><svg class="icon"><use href="#i-clear" /></svg></button>
       </div>
-      <button id="machine" class="tool" type="button" title="這台電腦（被控設定）" aria-label="這台電腦"><svg class="icon"><use href="#i-machine" /></svg></button>
       <button id="refresh" class="tool" type="button" title="重新檢查所有主機" aria-label="重新整理"><svg class="icon"><use href="#i-refresh" /></svg></button>
       <button id="add" class="tool" type="button" title="手動新增主機" aria-label="新增主機"><svg class="icon"><use href="#i-add" /></svg></button>
     </header>
+    <button id="machine" type="button" aria-current="false"><svg class="icon"><use href="#i-machine" /></svg>本機（密碼與被控）</button>
     <div id="notices"></div>
     <div id="hosts">
       <div id="skeleton" role="status" aria-label="正在讀取主機"><i></i><i></i><i></i><i></i><i></i></div>
@@ -56,7 +57,17 @@
         <div id="tabs" role="tablist" aria-label="開啟的主機"></div>
         <button id="transfers" class="tool" type="button"><svg class="icon"><use href="#i-transfer" /></svg><span class="words">傳輸檔案</span><span id="count" hidden></span><progress id="total" max="1" hidden></progress></button>
       </header>
-      <div id="stage" role="tabpanel"></div>
+      <nav id="views" aria-label="檢視" hidden>
+        <span id="view-host"></span>
+        <button type="button" data-view="screen">畫面</button>
+        <button type="button" data-view="files">檔案</button>
+        <button type="button" data-view="terminal">終端機</button>
+      </nav>
+      <div id="content">
+        <div id="stage" role="tabpanel"></div>
+        <div id="machine-page" class="machine" hidden><div id="machine-content"></div><footer><span id="machine-status" aria-live="polite"></span></footer></div>
+        <div id="tools-page" hidden></div>
+      </div>
     </main>
 
     <template id="row">
@@ -72,6 +83,33 @@
         <button type="button" tabindex="-1" title="關閉分頁"><svg class="icon"><use href="#i-close" /></svg></button>
       </div>
     </template>
+    <template id="toolview">
+      <div class="toolview">
+        <section class="files">
+          <div class="panes"></div>
+          <footer><span class="status" aria-live="polite"></span><progress max="1" hidden></progress></footer>
+        </section>
+        <section class="terminal" hidden>
+          <div class="screen"></div>
+          <footer><span class="term-status" aria-live="polite"></span><button class="btn restart" type="button" hidden>重新開啟</button></footer>
+        </section>
+      </div>
+    </template>
+    <template id="pane">
+      <div class="pane">
+        <header>
+          <strong class="side"></strong>
+          <select class="drive" aria-label="磁碟機"></select>
+          <button class="btn up" type="button" title="上一層">上一層</button>
+          <button class="btn reload" type="button">重新整理</button>
+          <button class="btn mkdir" type="button" hidden>新資料夾</button>
+          <button class="btn main copy" type="button" disabled></button>
+        </header>
+        <input class="path" type="text" spellcheck="false" autocomplete="off" aria-label="資料夾路徑" />
+        <ul class="entries" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
+      </div>
+    </template>
+    <dialog id="ask"></dialog>
     <dialog id="sheet"></dialog>
     <dialog id="alert" role="alertdialog"></dialog>
     <script src="main.js"></script>

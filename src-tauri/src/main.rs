@@ -55,7 +55,6 @@ fn main() {
         .device_event_filter(DeviceEventFilter::Always)
         .on_menu_event(|app, event| hub::menu_event(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
-            tools::show_tools,
             tools::tool_list,
             tools::tool_mkdir,
             tools::local_list,
@@ -67,7 +66,6 @@ fn main() {
             tools::term_resize,
             tools::term_close,
             tools::tool_fingerprint,
-            machine::show_machine,
             machine::machine_status,
             machine::machine_enable,
             machine::machine_apply,

@@ -1,9 +1,5 @@
-//! 「遠端工具」視窗：雙欄檔案和終端機。每台主機一個視窗，視窗標籤決定它能碰哪一台。
-use crate::{
-    hub::{is_local, HUB},
-    state::AppState,
-    workspace,
-};
+//! 雙欄檔案和終端機。只有主視窗能呼叫；遠端畫面載入的是外部網頁，沒有任何權限。
+use crate::{hub::HUB, state::AppState};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
@@ -15,7 +11,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Emitter, Manager, Webview, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, Webview};
 use trc_net::{remote::Remote, secrets, upload::Error, Dialer};
 use url::Url;
 
@@ -26,46 +22,16 @@ const MAX_DEPTH: usize = 64;
 
 #[derive(Default)]
 pub struct Tools {
-    /// 視窗標籤 → 主機
-    windows: Mutex<HashMap<String, String>>,
     /// 主機 → 登入好的連線
     remotes: Mutex<HashMap<String, Arc<Remote>>>,
-    next: std::sync::atomic::AtomicU32,
 }
 
-fn host_of(view: &Webview) -> Result<String> {
-    let tools = view.state::<Tools>();
-    let id = tools.windows.lock().unwrap().get(view.label()).cloned();
-    id.ok_or_else(|| "這個畫面不能執行這個動作".into())
-}
-
-#[tauri::command]
-pub async fn show_tools(view: Webview, app: AppHandle, id: String) -> Result<()> {
-    if view.label() != HUB {
-        return Err("只有主視窗能執行這個動作".into());
+fn hub_only(view: &Webview) -> Result<()> {
+    if view.label() == HUB {
+        Ok(())
+    } else {
+        Err("只有主視窗能執行這個動作".into())
     }
-    let state = app.state::<AppState>();
-    let host = state.find(&id).ok_or("找不到這台主機")?;
-    let tools = app.state::<Tools>();
-    let open = tools.windows.lock().unwrap().iter().find(|(_, h)| **h == id).map(|(l, _)| l.clone());
-    if let Some(window) = open.as_ref().and_then(|l| app.get_webview_window(l)) {
-        let _ = window.unminimize();
-        return window.set_focus().map_err(|e| e.to_string());
-    }
-    let label = format!("tools-{}", tools.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-    tools.windows.lock().unwrap().insert(label.clone(), id);
-    let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("tools.html".into()))
-        .title(format!("{} — 遠端工具", host.name))
-        .inner_size(960.0, 620.0)
-        .min_inner_size(640.0, 420.0)
-        .data_directory(state.dir.join("webview-data"))
-        // 兩欄之間的拖放由網頁自己處理
-        .disable_drag_drop_handler()
-        .on_navigation(is_local)
-        .build()
-        .map_err(|e| e.to_string())?;
-    workspace::themed(&window.as_ref().window());
-    Ok(())
 }
 
 async fn connect(app: &AppHandle, id: &str) -> Result<Arc<Remote>> {
@@ -108,8 +74,8 @@ where
 }
 
 #[tauri::command]
-pub async fn tool_list(view: Webview, app: AppHandle, path: String) -> Result<Value> {
-    let id = host_of(&view)?;
+pub async fn tool_list(view: Webview, id: String, app: AppHandle, path: String) -> Result<Value> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| {
         let path = path.clone();
         async move { r.list(&path).await }
@@ -118,8 +84,8 @@ pub async fn tool_list(view: Webview, app: AppHandle, path: String) -> Result<Va
 }
 
 #[tauri::command]
-pub async fn tool_mkdir(view: Webview, app: AppHandle, path: String) -> Result<()> {
-    let id = host_of(&view)?;
+pub async fn tool_mkdir(view: Webview, id: String, app: AppHandle, path: String) -> Result<()> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| {
         let path = path.clone();
         async move { r.mkdir(&path).await }
@@ -129,8 +95,8 @@ pub async fn tool_mkdir(view: Webview, app: AppHandle, path: String) -> Result<(
 
 /// 區網直連記下的憑證指紋。走 Tailscale 的主機沒有。
 #[tauri::command]
-pub async fn tool_fingerprint(view: Webview, app: AppHandle) -> Result<Option<String>> {
-    let id = host_of(&view)?;
+pub async fn tool_fingerprint(view: Webview, id: String, app: AppHandle) -> Result<Option<String>> {
+    hub_only(&view)?;
     let host = app.state::<AppState>().find(&id).ok_or("找不到這台主機")?;
     let url = Url::parse(&host.url).map_err(|e| e.to_string())?;
     Ok(trc_net::pins::pinned(&trc_net::authority(&url)))
@@ -139,7 +105,7 @@ pub async fn tool_fingerprint(view: Webview, app: AppHandle) -> Result<Option<St
 /// 本機資料夾，格式和主機的清單一樣。
 #[tauri::command]
 pub async fn local_list(view: Webview, path: String) -> Result<Value> {
-    host_of(&view)?;
+    hub_only(&view)?;
     let dir = if path.is_empty() {
         std::env::home_dir().ok_or("找不到你的使用者資料夾")?
     } else {
@@ -186,26 +152,26 @@ fn join_remote(dir: &str, name: &str) -> String {
 
 #[derive(Clone, Serialize)]
 struct Progress {
+    id: String,
     name: String,
     done: u64,
     total: u64,
 }
 
 /// 傳送中最多每 100 毫秒回報一次。
-fn reporter(app: &AppHandle, label: &str, name: &str, total: u64) -> impl FnMut(u64) {
-    let (app, label, name) = (app.clone(), label.to_owned(), name.to_owned());
+fn reporter(app: &AppHandle, id: &str, name: &str, total: u64) -> impl FnMut(u64) {
+    let (app, id, name) = (app.clone(), id.to_owned(), name.to_owned());
     let mut last = Instant::now();
     move |done| {
         if done >= total || last.elapsed() >= Duration::from_millis(100) {
             last = Instant::now();
-            let _ = app.emit_to(label.as_str(), "copy", Progress { name: name.clone(), done, total });
+            let _ = app.emit_to(HUB, "copy", Progress { id: id.clone(), name: name.clone(), done, total });
         }
     }
 }
 
 struct Copy<'a> {
     app: &'a AppHandle,
-    label: &'a str,
     id: &'a str,
     overwrite: bool,
 }
@@ -236,7 +202,7 @@ impl Copy<'_> {
             }
             with_remote(self.app, self.id, |r| {
                 let (from, target) = (from.clone(), target.clone());
-                let report = reporter(self.app, self.label, &name, meta.len());
+                let report = reporter(self.app, self.id, &name, meta.len());
                 let overwrite = self.overwrite;
                 async move { r.upload(&from, &target, overwrite, report).await }
             })
@@ -270,7 +236,7 @@ impl Copy<'_> {
             }
             with_remote(self.app, self.id, |r| {
                 let (from, target) = (from.clone(), target.clone());
-                let report = reporter(self.app, self.label, &name, size);
+                let report = reporter(self.app, self.id, &name, size);
                 async move { r.download(&from, &target, report).await }
             })
             .await
@@ -280,15 +246,16 @@ impl Copy<'_> {
 }
 
 #[tauri::command]
-pub async fn tool_upload(view: Webview, app: AppHandle, from: String, to: String, overwrite: bool) -> Result<()> {
-    let id = host_of(&view)?;
-    let copy = Copy { app: &app, label: view.label(), id: &id, overwrite };
+pub async fn tool_upload(view: Webview, id: String, app: AppHandle, from: String, to: String, overwrite: bool) -> Result<()> {
+    hub_only(&view)?;
+    let copy = Copy { app: &app, id: &id, overwrite };
     copy.upload(PathBuf::from(from), to, 0).await
 }
 
 #[tauri::command]
 pub async fn tool_download(
     view: Webview,
+    id: String,
     app: AppHandle,
     from: String,
     dir: bool,
@@ -296,14 +263,14 @@ pub async fn tool_download(
     to: String,
     overwrite: bool,
 ) -> Result<()> {
-    let id = host_of(&view)?;
-    let copy = Copy { app: &app, label: view.label(), id: &id, overwrite };
+    hub_only(&view)?;
+    let copy = Copy { app: &app, id: &id, overwrite };
     copy.download(from, dir, size, PathBuf::from(to), 0).await
 }
 
 #[tauri::command]
-pub async fn term_open(view: Webview, app: AppHandle, cols: u16, rows: u16) -> Result<String> {
-    let id = host_of(&view)?;
+pub async fn term_open(view: Webview, id: String, app: AppHandle, cols: u16, rows: u16) -> Result<String> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| async move { r.open_terminal(cols, rows).await }).await
 }
 
@@ -315,8 +282,8 @@ pub struct Chunk {
 }
 
 #[tauri::command]
-pub async fn term_read(view: Webview, app: AppHandle, term: String, after: u64) -> Result<Chunk> {
-    let id = host_of(&view)?;
+pub async fn term_read(view: Webview, id: String, app: AppHandle, term: String, after: u64) -> Result<Chunk> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| {
         let term = term.clone();
         async move { r.read_terminal(&term, after).await }
@@ -326,8 +293,8 @@ pub async fn term_read(view: Webview, app: AppHandle, term: String, after: u64) 
 }
 
 #[tauri::command]
-pub async fn term_write(view: Webview, app: AppHandle, term: String, data: String) -> Result<()> {
-    let id = host_of(&view)?;
+pub async fn term_write(view: Webview, id: String, app: AppHandle, term: String, data: String) -> Result<()> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| {
         let (term, data) = (term.clone(), data.clone());
         async move { r.write_terminal(&term, data.as_bytes()).await }
@@ -336,8 +303,8 @@ pub async fn term_write(view: Webview, app: AppHandle, term: String, data: Strin
 }
 
 #[tauri::command]
-pub async fn term_resize(view: Webview, app: AppHandle, term: String, cols: u16, rows: u16) -> Result<()> {
-    let id = host_of(&view)?;
+pub async fn term_resize(view: Webview, id: String, app: AppHandle, term: String, cols: u16, rows: u16) -> Result<()> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| {
         let term = term.clone();
         async move { r.resize_terminal(&term, cols, rows).await }
@@ -346,8 +313,8 @@ pub async fn term_resize(view: Webview, app: AppHandle, term: String, cols: u16,
 }
 
 #[tauri::command]
-pub async fn term_close(view: Webview, app: AppHandle, term: String) -> Result<()> {
-    let id = host_of(&view)?;
+pub async fn term_close(view: Webview, id: String, app: AppHandle, term: String) -> Result<()> {
+    hub_only(&view)?;
     with_remote(&app, &id, |r| {
         let term = term.clone();
         async move { r.close_terminal(&term).await }

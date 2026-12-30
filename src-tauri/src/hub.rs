@@ -103,12 +103,11 @@ pub fn menu_event(app: &AppHandle, id: &str) {
     match id {
         // 開視窗要離開選單事件的執行緒，不然會卡住
         "tray-open" | "tray-machine" => {
-            let (app, open) = (app.clone(), id == "tray-open");
+            let (app, machine) = (app.clone(), id == "tray-machine");
             tauri::async_runtime::spawn(async move {
-                if open {
-                    drop(show(&app));
-                } else {
-                    drop(crate::machine::show(&app));
+                // 新開的視窗沒有分頁時本來就停在本機頁，已經開著的才需要通知
+                if show(&app).is_ok() && machine {
+                    let _ = app.emit_to(HUB, "menu", "machine");
                 }
             });
         }

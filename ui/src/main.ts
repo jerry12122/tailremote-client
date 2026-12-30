@@ -4,7 +4,9 @@ import { addHost, afterDialog, alertMessage, confirmRemove, dialogOpen, editHost
 import { $, attempt, button, el, icon } from './dom';
 import { mac, onFiles } from './drop';
 import * as list from './list';
+import { showMachine } from './machine';
 import * as shell from './shell';
+import { Tools } from './tools';
 import type { Health, Host, Layout, Snapshot, Summary } from './types';
 
 const filter = $<HTMLInputElement>('filter');
@@ -136,7 +138,61 @@ Object.assign(list.actions, {
   rename: renameHost,
   menu: (host: Host, x: number, y: number) => hostMenu(host.id, false, x, y),
 });
+// 內容區現在放什麼：遠端畫面（null）、本機頁，或某台主機的檔案、終端機
+type Page = { view: 'machine' } | { view: 'files' | 'terminal'; id: string } | null;
+let page: Page = null;
+const tools = new Map<string, Tools>();
+let dialogUp = false;
+let covered = false;
+
+/** 遠端畫面是蓋在網頁上面的另一層：要看頁面或對話框時先把它收起來。 */
+function cover() {
+  const on = dialogUp || page !== null;
+  if (on === covered) return;
+  covered = on;
+  void attempt(() => invoke('cover', { on }));
+}
+
+function draw() {
+  // 沒有任何遠端畫面時，就看本機頁（密碼打開就看得到）
+  const view = page ?? (shell.activeId() ? null : ({ view: 'machine' } as const));
+  const id = view && 'id' in view ? view.id : shell.activeId();
+  const current = view?.view ?? 'screen';
+  $('stage').hidden = view !== null;
+  const wasHidden = $('machine-page').hidden;
+  $('machine-page').hidden = current !== 'machine';
+  if (current === 'machine' && wasHidden) showMachine();
+  $('machine').setAttribute('aria-current', String(current === 'machine'));
+  $('tools-page').hidden = current !== 'files' && current !== 'terminal';
+  const views = $('views');
+  views.hidden = !id || current === 'machine';
+  if (id) {
+    $('view-host').textContent = list.find(id)?.name ?? shell.nameOf(id) ?? '';
+    for (const b of views.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === current));
+  }
+  for (const [host, t] of tools) t.root.hidden = !(view && 'id' in view && view.id === host);
+  if (view && 'id' in view) {
+    let t = tools.get(view.id);
+    if (!t) {
+      t = new Tools(view.id);
+      tools.set(view.id, t);
+      $('tools-page').append(t.root);
+    }
+    t.root.hidden = false;
+    t.show(view.view);
+  }
+  cover();
+  shell.relayout();
+}
+
+function go(next: Page) {
+  page = next;
+  draw();
+}
+
 Object.assign(shell.actions, {
+  screen: () => go(null),
+  changed: () => draw(),
   menu: (id: string, x: number, y: number) => hostMenu(id, true, x, y),
   // 列表跟著目前的分頁走
   active: (id: string) => list.select(id, false),
@@ -170,14 +226,12 @@ function menu(payload: string) {
   if (action === 'find') find();
   if (action === 'refresh') void refresh();
   if (action === 'sidebar') shell.showSidebar();
+  if (action === 'machine') go({ view: 'machine' });
   if (!host) return;
   if (action === 'tab') void open(host, false);
   if (action === 'window') void open(host, true);
   if (action === 'send') void showTransfers(host.id);
-  if (action === 'tools')
-    void attempt(() => invoke('show_tools', { id: host.id })).then((failed) => {
-      if (failed) alertMessage(`無法開啟「${host.name}」的遠端工具`, failed);
-    });
+  if (action === 'tools') go({ view: 'files', id: host.id });
   if (action === 'close') void shell.close(host.id);
   if (action === 'others') void shell.closeOthers(host.id);
   if (action === 'edit') edit(host);
@@ -210,11 +264,25 @@ $('clear').onclick = () => {
 };
 refreshButton.onclick = () => void refresh();
 $('add').onclick = newHost;
-$('machine').onclick = () => void attempt(() => invoke('show_machine'));
+$('machine').onclick = () => go({ view: 'machine' });
+$('views').onclick = (e) => {
+  const view = (e.target as HTMLElement).closest('button')?.dataset.view;
+  const id = page && 'id' in page ? page.id : shell.activeId();
+  if (!view || !id) return;
+  if (view === 'files' || view === 'terminal') return go({ view, id });
+  const host = list.find(id);
+  if (shell.nameOf(id)) shell.select(id);
+  else if (host) void open(host);
+};
 $('transfers').onclick = () => void showTransfers(shell.activeId() ?? null);
-watchDialogs((on) => void attempt(() => invoke('cover', { on })));
+watchDialogs((on) => {
+  dialogUp = on;
+  cover();
+});
 
 window.addEventListener('keydown', (e) => {
+  // 終端機裡的按鍵（Ctrl+W、Ctrl+R…）是給遠端的
+  if ((e.target as HTMLElement).closest('.screen')) return;
   if (e.key === 'F5') {
     e.preventDefault();
     void refresh();
@@ -272,6 +340,7 @@ void Promise.all([
     renderFooter();
   }),
   listen<string>('menu', (e) => menu(e.payload)),
+  listen<{ id: string; name: string; done: number; total: number }>('copy', ({ payload: p }) => tools.get(p.id)?.copied(p.name, p.done, p.total)),
   listen<Layout>('tabs', (e) => applyLayout(e.payload)),
   listen<Summary>('summary', (e) => shell.setSummary(e.payload)),
   onFiles(
@@ -289,4 +358,5 @@ void Promise.all([
   .then(async () => {
     applyLayout(await invoke<Layout>('tabs'));
     shell.setSummary(await invoke<Summary>('transfer_summary'));
+    draw();
   });

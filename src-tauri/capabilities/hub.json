@@ -31,7 +31,20 @@
     "allow-transfer-summary",
     "allow-send-files",
     "allow-open-accessibility-settings",
-    "allow-show-tools",
-    "allow-show-machine"
+    "allow-tool-list",
+    "allow-tool-mkdir",
+    "allow-local-list",
+    "allow-tool-upload",
+    "allow-tool-download",
+    "allow-term-open",
+    "allow-term-read",
+    "allow-term-write",
+    "allow-term-resize",
+    "allow-term-close",
+    "allow-tool-fingerprint",
+    "allow-machine-status",
+    "allow-machine-enable",
+    "allow-machine-apply",
+    "allow-machine-disconnect"
   ]
 }

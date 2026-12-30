@@ -13,9 +13,17 @@ const sidebar = $('sidebar');
 const divider = $('divider');
 const strip = $('tabs');
 const stage = $('stage');
+/** 遠端畫面要對齊的區域；本機、檔案、終端機頁面也放在這裡 */
+const content = $('content');
 const template = $<HTMLTemplateElement>('tab').content.firstElementChild as HTMLElement;
 
-export const actions = { menu: (_id: string, _x: number, _y: number) => {}, active: (_id: string) => {} };
+export const actions = {
+  menu: (_id: string, _x: number, _y: number) => {},
+  active: (_id: string) => {},
+  /** 使用者要看遠端畫面 */
+  screen: () => {},
+  changed: () => {},
+};
 
 let width = Math.min(MAX, Math.max(MIN, Number(localStorage.getItem('sidebar')) || 240));
 let narrow = innerWidth < NARROW;
@@ -31,7 +39,7 @@ function report() {
   reporting ||= requestAnimationFrame(() => {
     reporting = 0;
     const k = cssPixel();
-    const box = stage.getBoundingClientRect();
+    const box = content.getBoundingClientRect();
     const inset = { left: box.left * k, top: box.top * k };
     const key = `${inset.left}|${inset.top}`;
     if (key === reported) return;
@@ -39,6 +47,9 @@ function report() {
     void attempt(() => invoke('set_inset', inset));
   });
 }
+
+export const relayout = report;
+export const nameOf = (id: string) => layout.tabs.find((t) => t.id === id)?.name;
 
 function draw() {
   sidebar.hidden = divider.hidden = !shown;
@@ -139,8 +150,10 @@ export function setLayout(next: Layout) {
     node?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const id = activeId();
     if (id) actions.active(id);
+    if (next.active) actions.screen();
   }
   drawStage();
+  actions.changed();
 }
 
 /** 遠端畫面蓋在這裡上面，所以平常只有沒開分頁時才看得到。 */
@@ -162,7 +175,10 @@ function drawStage() {
   );
 }
 
-export const select = (id: string) => void attempt(() => invoke('select_tab', { id }));
+export const select = (id: string) => {
+  actions.screen();
+  void attempt(() => invoke('select_tab', { id }));
+};
 export const close = (id: string) => attempt(() => invoke('close_host', { id }));
 export async function closeOthers(id: string) {
   // 先切過去，才不會每關一個就換一次畫面
