@@ -16,6 +16,8 @@ if [ "${1:-}" = --uninstall ]; then
         systemctl disable --now tailremote-screen 2>/dev/null || true
         rm -rf "$screen" /opt/tailremote-kms /etc/modules-load.d/tailremote-screen.conf
         systemctl --global unmask tailremote-host.service
+        rm -f /etc/udev/rules.d/70-tailremote-screen.rules
+        udevadm control --reload 2>/dev/null || true
     fi
     systemctl daemon-reload
     echo "已解除安裝。設定和憑證留在 /etc/tailremoted"

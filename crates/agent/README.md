@@ -33,17 +33,19 @@
     sudo ./install-screen.sh <帳號> --listen eth0       # serve 的參數直接接在後面
     sudo ./install.sh --uninstall                       # 畫面一起移除
 
-會在機器上編譯 `host/` 裡的畫面主機（DRM 擷取 + uinput 輸入）。apt 系統自動裝依賴套件。
+會在機器上編譯 `host/` 裡的兩個畫面主機：kms（DRM 擷取 + uinput 輸入）和上游主機（portal / PipeWire）。apt 系統自動裝依賴套件。
 有 librockchip-mpp 和 librga 的開發套件（RK3588）就用硬體編碼，沒有則用 VA-API 或 x264。
 
 裝好後 `tailremote-screen.service` 開機啟動，跟著作用中的桌面切換主機：
 
 | 桌面 | 主機 |
 |------|------|
-| GNOME / KDE / Sway / Hyprland | `/usr/bin/tailremote`（本 repo 建的 `.deb` / Arch 套件），以桌面使用者執行。沒裝就用下面那個 |
+| GNOME / KDE / Sway / Hyprland | `/opt/tailremote-kms/tailremote-portal`，以桌面使用者執行 |
 | Weston / X11 / 登入畫面 | `/opt/tailremote-kms/tailremote`，以 root 執行（`HOME=/root`，收到的檔案放在那裡） |
 
-套件附的 `tailremote-host.service`（使用者服務）會跟它搶 7442，安裝時會全域 mask，解除安裝時 unmask。
+GNOME / KDE 第一次連線時，螢幕分享的詢問視窗要在那台機器上按允許。
+RK 的 `/dev/mpp_service`、`/dev/rga`、`/dev/dma_heap/*` 由 `70-tailremote-screen.rules` 開給目前登入桌面的使用者。
+`.deb` / Arch 套件附的 `tailremote-host.service`（使用者服務）會跟它搶 7442，安裝時會全域 mask，解除安裝時 unmask。
 主機只聽 127.0.0.1，對外一律經過 `tailremoted`（7444）的密碼認證；`--listen` 不管 WebRTC 媒體的 UDP。
 遠端能操作鍵鼠，所以桌面（Weston 等）不要用 root 跑。
 
