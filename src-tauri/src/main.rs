@@ -11,6 +11,7 @@ mod native;
 mod probe;
 mod session;
 mod state;
+mod tools;
 mod transfers;
 mod workspace;
 
@@ -47,6 +48,17 @@ fn main() {
         .device_event_filter(DeviceEventFilter::Always)
         .on_menu_event(|app, event| hub::menu_event(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
+            tools::show_tools,
+            tools::tool_list,
+            tools::tool_mkdir,
+            tools::local_list,
+            tools::tool_upload,
+            tools::tool_download,
+            tools::term_open,
+            tools::term_read,
+            tools::term_write,
+            tools::term_resize,
+            tools::term_close,
             commands::snapshot,
             commands::refresh,
             commands::add_host,
@@ -81,6 +93,7 @@ fn main() {
             handle.set_menu(hub::app_menu(&handle)?)?;
             let files = transfers::queue(handle.clone()).map_err(std::io::Error::other)?;
             let label = requested(std::env::args_os().filter_map(|a| a.into_string().ok()));
+            app.manage(tools::Tools::default());
             app.manage(AppState::load(dir, capture::start(&handle), files, label.is_none())?);
             // 先開始找主機，再建立視窗：WebView 啟動的時間不會白等
             tauri::async_runtime::spawn(discovery::run(handle.clone()));

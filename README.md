@@ -157,11 +157,34 @@ Windows 下將 `trc.exe` 與 `TailRemoteClient.exe` 放在同一資料夾即可�
 |---|---|
 | `trc list [--json]` | 列出主機清單與在線狀態；加 `--json` 方便腳本串接 |
 | `trc open <主機>` | 依上次的方式（分頁或獨立視窗）開啟該主機；桌面程式已執行時會直接開在同一個實例裡 |
+| `trc exec <主機> [--timeout 秒] -- <指令>` | 在遠端 PowerShell 執行指令，結束代碼跟著遠端（逾時為 124） |
+| `trc ls <主機> [資料夾]` | 列出遠端資料夾 |
+| `trc get <主機> <遠端檔> [本機] [--force]` | 取回檔案 |
+| `trc put <主機> <本機檔> <遠端路徑> [--force]` | 上傳檔案到指定路徑 |
 | `trc send <主機> <檔案...> [--to download\|desktop\|clipboard]` | 傳送檔案至遠端下載、桌面或直接放入遠端剪貼簿（不支援資料夾與 `*`，PowerShell 可用 `(Get-ChildItem *.pdf)`） |
 
 - **主機比對**：可輸入自訂名稱（新舊名稱皆可）、Tailscale 名稱、IP 或完整網址；若有多台符合會列出清單請你挑選，不會自行猜測。名稱含空白請加雙引號，以 `-` 開頭時請先加 `--`。
 - **結束代碼**：`0` 成功、`1` 執行失敗、`2` 指令語法錯誤。
 - **安全性**：需存取碼的主機僅從系統鑰匙圈讀取，不提供密碼參數（避免留存於 shell history），錯誤亦不自動重試（防觸發主機端 1 分鐘錯 5 次鎖定）。所有主機名與檔名一律以純文字處理，不經 shell 直譯並濾除控制字元。
+
+## 🖥️ 主機端（修改版）
+
+`host/` 是 [TailRemote](https://github.com/LewisOrton/tailremote) 的修改版（起點版本見 `host/UPSTREAM`，改了什麼見 `host/MODIFICATIONS.md`），目前只驗證過 Windows 編譯。遠端檔案與終端機只有這個版本的主機支援。
+
+安裝主機端後，在被控的電腦上設定（需在系統管理員終端機）：
+
+```bat
+tailremote direct password                 # 設定密碼（8 到 128 字元）
+tailremote direct allow files on           # 開放遠端檔案
+tailremote direct allow terminal on        # 開放終端機與 trc exec（必須先設密碼）
+tailremote direct on                       # 需要區網直連時才開（HTTPS、自簽憑證）
+```
+
+區網直連時，控制端要勾選接受自簽憑證；第一次連線記下憑證指紋，之後指紋不同就拒絕。
+
+## 📄 授權
+
+AGPL-3.0-only，全文見 `LICENSE`。把修改版給別人使用（包含讓他們透過網路連上你的主機）時，要一併提供原始碼。
 
 ## 🔧 從原始碼編譯
 
@@ -171,7 +194,7 @@ Windows 下將 `trc.exe` 與 `TailRemoteClient.exe` 放在同一資料夾即可�
 
 ```bat
 build-windows.bat            # 產出 dist\TailRemoteClient.exe 與 dist\trc.exe
-build-windows.bat installer  # 額外建置 NSIS 安裝檔（不含 trc.exe）
+build-windows.bat installer  # 加建控制端 NSIS 安裝檔（不含 trc.exe）與主機端安裝檔（需 CMake、Python 3）
 ```
 
 ### macOS

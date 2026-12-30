@@ -1,6 +1,6 @@
 @echo off
 rem Usage: build-windows.bat            -> TailRemoteClient.exe and trc.exe in dist\
-rem        build-windows.bat installer  -> also builds the NSIS installer
+rem        build-windows.bat installer  -> also builds the NSIS installer and the host setup (needs CMake, Python)
 setlocal
 cd /d "%~dp0"
 where cargo >nul 2>nul || (
@@ -21,6 +21,8 @@ pushd src-tauri
 cargo tauri build --bundles nsis || (popd & goto fail)
 popd
 copy /y "target\release\bundle\nsis\*.exe" dist\ >nul || goto fail
+echo Building the host installer...
+powershell -NoProfile -ExecutionPolicy Bypass -File host\windows\release.ps1 -Version 2.5.1 -OutputDir "%~dp0dist" || goto fail
 :done
 echo.
 echo Done. Output is in the dist folder.

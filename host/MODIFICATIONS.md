@@ -1,0 +1,19 @@
+# 與上游 TailRemote 的差異
+
+上游版本見 `UPSTREAM`。本目錄在 2026 年 12 月修改，授權沿用 AGPL-3.0。
+
+- 自訂密碼（PBKDF2-SHA256），登入後發隨機工作階段 Cookie；Tailscale 模式在設了密碼後也要登入。
+- 區網直連改用 HTTPS（自簽憑證，TLS 1.2）。
+- 新增遠端 API：列目錄、讀寫檔案、執行指令、終端機（ConPTY），一律用登入使用者的身分。
+- 官方自動更新來源停用。
+
+## 跟上游同步
+
+在另一個資料夾取得上游，只把新的變更套進來：
+
+```sh
+git -C <上游> diff <UPSTREAM 裡的版本>..<新版本> > upstream.patch
+git apply --3way --directory=host upstream.patch   # 在本專案根目錄執行
+```
+
+套用後更新 `UPSTREAM`，重新編譯並跑 `ctest`。新功能多半在新檔案（`HostCredentials.*`、`RemoteRoutes.cpp`、`tls_server.c`），衝突主要會出現在 `Host.cpp`、`HostAuth.cpp`、`TailHTTP.cpp` 和 `web/`。

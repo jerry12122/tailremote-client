@@ -1,0 +1,23 @@
+/* 顏色沿用 style.css 的變數，深色和高對比自動跟著換 */
+body.tools { display: flex; flex-direction: column; height: 100vh; margin: 0; }
+.segments { display: flex; gap: 2px; align-self: center; margin: 8px; padding: 2px; border-radius: 8px; background: var(--fill); }
+.segments button { min-width: 96px; padding: 3px 14px; border: 0; border-radius: 6px; background: none; color: var(--text); }
+.segments button[aria-selected="true"] { background: var(--tab); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.tools section { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.tools section[hidden] { display: none; }
+.tools footer { display: flex; gap: 8px; align-items: center; min-height: 28px; padding: 4px 10px; border-top: 1px solid var(--line); }
+.tools footer span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#panes { display: flex; flex: 1; min-height: 0; }
+.pane { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 0 8px 8px; }
+.pane + .pane { border-left: 1px solid var(--line); }
+.pane header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-bottom: 6px; }
+.pane header .copy { margin-left: auto; }
+.pane .drive { max-width: 80px; }
+.pane .entries { flex: 1; overflow: auto; margin: 6px 0 0; padding: 2px; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
+.pane .entries.drop { border-color: var(--accent); }
+.pane li { display: flex; gap: 8px; padding: 3px 8px; border-radius: 5px; user-select: none; }
+.pane li span:first-child { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pane li span:last-child { color: var(--text2); font-variant-numeric: tabular-nums; }
+.pane li[aria-selected="true"] { background: var(--accent); color: #fff; }
+.pane li[aria-selected="true"] span:last-child { color: inherit; }
+#screen { flex: 1; min-height: 0; padding: 6px; background: #1e1e1e; }

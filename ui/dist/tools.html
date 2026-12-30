@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>遠端工具</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tools.css" />
+  </head>
+  <body class="tools">
+    <nav class="segments" role="tablist" aria-label="工具">
+      <button id="tab-files" role="tab" aria-selected="true" aria-controls="files" type="button">檔案</button>
+      <button id="tab-terminal" role="tab" aria-selected="false" aria-controls="terminal" type="button">終端機</button>
+    </nav>
+    <section id="files" role="tabpanel" aria-labelledby="tab-files">
+      <div id="panes"></div>
+      <footer><span id="status" aria-live="polite"></span><progress id="progress" max="1" hidden></progress></footer>
+    </section>
+    <section id="terminal" role="tabpanel" aria-labelledby="tab-terminal" hidden>
+      <div id="screen"></div>
+      <footer><span id="term-status" aria-live="polite"></span><button id="restart" class="btn" type="button" hidden>重新開啟</button></footer>
+    </section>
+    <template id="pane">
+      <div class="pane">
+        <header>
+          <strong class="side"></strong>
+          <select class="drive" aria-label="磁碟機"></select>
+          <button class="btn up" type="button" title="上一層">上一層</button>
+          <button class="btn reload" type="button">重新整理</button>
+          <button class="btn mkdir" type="button" hidden>新資料夾</button>
+          <button class="btn main copy" type="button" disabled></button>
+        </header>
+        <input class="path" type="text" spellcheck="false" autocomplete="off" aria-label="資料夾路徑" />
+        <ul class="entries" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
+      </div>
+    </template>
+    <dialog id="sheet"></dialog>
+    <script src="tools.js"></script>
+  </body>
+</html>

@@ -78,7 +78,7 @@ pub fn host_menu(app: &AppHandle, host: &Host, open: Option<bool>, tab: bool) ->
         Some(false) => menu.append_items(&[&item("window", "移到新視窗")?])?,
         Some(true) => menu.append_items(&[&item("tab", "放回分頁")?])?,
     }
-    menu.append_items(&[&line()?, &item("send", "傳送檔案…")?, &item("rename", "重新命名…")?])?;
+    menu.append_items(&[&line()?, &item("send", "傳送檔案…")?, &item("tools", "遠端檔案與終端機…")?, &item("rename", "重新命名…")?])?;
     if !tab {
         menu.append(&item("edit", "設定…")?)?;
     }

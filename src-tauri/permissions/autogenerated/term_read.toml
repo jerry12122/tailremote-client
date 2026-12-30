@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-term-read"
+description = "Enables the term_read command without any pre-configured scope."
+commands.allow = ["term_read"]
+
+[[permission]]
+identifier = "deny-term-read"
+description = "Denies the term_read command without any pre-configured scope."
+commands.deny = ["term_read"]

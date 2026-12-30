@@ -1,14 +1,14 @@
-//! 送一個 POST 並讀完回應。只給指令列上傳檔案用，每次都開新連線。
+//! 送一個要求並讀回應。每次都開新連線。
 use crate::{authority, Conn};
 use std::{io, pin::pin, time::Duration};
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     time::timeout,
 };
 use url::Url;
 
-/// 主機的回應都是很短的 JSON
-const MAX_REPLY: u64 = 1024 * 1024;
+/// 最大的是資料夾清單和指令輸出
+const MAX_REPLY: u64 = 16 * 1024 * 1024;
 /// 這麼久沒有任何進展就放棄
 pub const STALL: Duration = Duration::from_secs(30);
 
@@ -31,13 +31,18 @@ pub async fn post(
     url: &Url,
     path: &str,
     headers: &[(&str, &str)],
-    mut body: impl AsyncRead + Unpin,
+    body: impl AsyncRead + Unpin,
     length: u64,
-    mut sent: impl FnMut(u64),
+    sent: impl FnMut(u64),
 ) -> io::Result<Reply> {
+    // 中間可能隔著 Tailscale 的代理，檔案要全部寫進遠端磁碟才會回應
+    send("POST", conn, url, path, headers, body, length, sent, STALL * 4).await
+}
+
+fn head(method: &str, url: &Url, path: &str, headers: &[(&str, &str)], length: u64) -> io::Result<String> {
     let host = authority(url);
     let mut head = format!(
-        "POST {path} HTTP/1.1\r\nHost: {host}\r\nOrigin: {}\r\nUser-Agent: TailRemoteClient\r\nConnection: close\r\nContent-Length: {length}\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nOrigin: {}\r\nUser-Agent: TailRemoteClient\r\nConnection: close\r\nContent-Length: {length}\r\n",
         url.origin().ascii_serialization()
     );
     for (name, value) in headers {
@@ -48,7 +53,23 @@ pub async fn post(
         head.push_str(&format!("{name}: {value}\r\n"));
     }
     head.push_str("\r\n");
+    Ok(head)
+}
 
+/// `wait`：送完之後最多等回應多久。
+#[allow(clippy::too_many_arguments)]
+pub async fn send(
+    method: &str,
+    conn: Conn,
+    url: &Url,
+    path: &str,
+    headers: &[(&str, &str)],
+    mut body: impl AsyncRead + Unpin,
+    length: u64,
+    mut sent: impl FnMut(u64),
+    wait: Duration,
+) -> io::Result<Reply> {
+    let head = head(method, url, path, headers, length)?;
     let (mut rx, mut tx) = tokio::io::split(conn);
     let write = async {
         tx.write_all(head.as_bytes()).await?;
@@ -77,8 +98,64 @@ pub async fn post(
             Err(e) => return timeout(Duration::from_secs(2), read).await.ok().and_then(Result::ok).ok_or(e),
         },
     }
-    // 中間可能隔著 Tailscale 的代理，檔案要全部寫進遠端磁碟才會回應
-    timeout(STALL * 4, read).await?
+    timeout(wait, read).await?
+}
+
+/// GET 一個大檔：200 的內容寫進 `into`，回傳收到的大小；其他狀態回傳整個回應。
+pub async fn download(
+    mut conn: Conn,
+    url: &Url,
+    path: &str,
+    headers: &[(&str, &str)],
+    into: &mut (impl AsyncWrite + Unpin),
+    mut received: impl FnMut(u64),
+) -> io::Result<Result<u64, Reply>> {
+    let head = head("GET", url, path, headers, 0)?;
+    conn.write_all(head.as_bytes()).await?;
+    conn.flush().await?;
+    let mut raw = Vec::new();
+    let end = loop {
+        if let Some(end) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+            break end + 4;
+        }
+        if raw.len() > 64 * 1024 || timeout(STALL, conn.read_buf(&mut raw)).await?? == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+    };
+    if !raw.starts_with(b"HTTP/1.1 200") {
+        loop {
+            let ended = timeout(STALL, conn.read_buf(&mut raw)).await?.unwrap_or(0) == 0;
+            if let Some(reply) = parse(&raw, ended).ok_or(io::ErrorKind::InvalidData)? {
+                return Ok(Err(reply));
+            }
+            if ended || raw.len() as u64 > MAX_REPLY {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+        }
+    }
+    let length: u64 = String::from_utf8_lossy(&raw[..end])
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .find(|(n, _)| n.eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, v)| v.trim().parse().ok())
+        .ok_or(io::ErrorKind::InvalidData)?;
+    let mut done = (raw.len() - end) as u64;
+    into.write_all(&raw[end..]).await?;
+    let mut buf = vec![0; 256 * 1024];
+    while done < length {
+        let n = timeout(STALL, conn.read(&mut buf)).await??;
+        if n == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        into.write_all(&buf[..n]).await?;
+        done += n as u64;
+        received(done);
+    }
+    into.flush().await?;
+    if done != length {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(Ok(done))
 }
 
 async fn read_reply(rx: &mut (impl AsyncRead + Unpin)) -> io::Result<Reply> {

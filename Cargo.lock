@@ -3819,10 +3819,12 @@ dependencies = [
 name = "trc-net"
 version = "0.5.0"
 dependencies = [
+ "base64 0.23.1",
  "keyring",
  "native-tls",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-native-tls",
  "trc-core",

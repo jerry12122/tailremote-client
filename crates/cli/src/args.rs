@@ -9,12 +9,17 @@ pub enum Command {
     List { json: bool },
     Open { host: String },
     Send { host: String, files: Vec<PathBuf>, to: Destination },
+    Exec { host: String, command: String, timeout: u32, json: bool },
+    Ls { host: String, path: String, json: bool },
+    Get { host: String, from: String, to: Option<PathBuf>, force: bool },
+    Put { host: String, from: PathBuf, to: String, force: bool },
 }
 
 pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String> {
     let mut args = args.into_iter();
     let Some(verb) = args.next() else { return Ok(Command::Help) };
     let (mut plain, mut json, mut to, mut only_plain) = (Vec::new(), false, None, false);
+    let (mut force, mut timeout) = (false, None);
     while let Some(arg) = args.next() {
         // 不是 Unicode 的只可能是檔名
         match arg.to_str() {
@@ -22,6 +27,11 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
                 "--" => only_plain = true,
                 "-h" | "--help" => return Ok(Command::Help),
                 "--json" => json = true,
+                "--force" => force = true,
+                "--timeout" => {
+                    let seconds = args.next().and_then(|v| v.to_str().and_then(|v| v.parse::<u32>().ok()));
+                    timeout = Some(seconds.filter(|s| (1..=600).contains(s)).ok_or("--timeout 後面要接 1 到 600 秒")?);
+                }
                 _ => {
                     let value = match text.strip_prefix("--to") {
                         Some("") => args.next().and_then(|v| v.into_string().ok()).unwrap_or_default(),
@@ -35,7 +45,11 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
         }
     }
     let verb = verb.to_string_lossy().into_owned();
-    if (json && verb != "list") || (to.is_some() && verb != "send") {
+    if (json && !["list", "exec", "ls"].contains(&verb.as_str()))
+        || (to.is_some() && verb != "send")
+        || (force && !["get", "put"].contains(&verb.as_str()))
+        || (timeout.is_some() && verb != "exec")
+    {
         return Err(format!("{verb} 不能用這個選項"));
     }
     let mut plain = plain.into_iter();
@@ -55,6 +69,31 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
                 return Err("要指定至少一個檔案".into());
             }
             Command::Send { host, files, to: to.unwrap_or(Destination::Downloads) }
+        }
+        "exec" => {
+            let host = host(&mut plain)?;
+            let words: Option<Vec<String>> = plain.by_ref().map(|w| w.into_string().ok()).collect();
+            let command = words.ok_or("指令不是有效的文字")?.join(" ");
+            if command.is_empty() {
+                return Err("要指定指令，例如 trc exec 主機 -- whoami".into());
+            }
+            Command::Exec { host, command, timeout: timeout.unwrap_or(60), json }
+        }
+        "ls" => {
+            let host = host(&mut plain)?;
+            let path = plain.next().map(|p| p.into_string().map_err(|_| "路徑不是有效的文字")).transpose()?;
+            Command::Ls { host, path: path.unwrap_or_default(), json }
+        }
+        "get" => {
+            let host = host(&mut plain)?;
+            let from = plain.next().and_then(|p| p.into_string().ok()).ok_or("要指定遠端檔案")?;
+            Command::Get { host, from, to: plain.next().map(PathBuf::from), force }
+        }
+        "put" => {
+            let host = host(&mut plain)?;
+            let from = plain.next().map(PathBuf::from).ok_or("要指定本機檔案")?;
+            let to = plain.next().and_then(|p| p.into_string().ok()).ok_or("要指定遠端完整路徑")?;
+            Command::Put { host, from, to, force }
         }
         _ => return Err(format!("沒有 {verb} 這個指令")),
     };
@@ -87,6 +126,19 @@ mod tests {
     }
 
     #[test]
+    fn remote_commands() {
+        assert_eq!(
+            p(&["exec", "pc", "--json", "--", "Get-ChildItem", "-Force"]),
+            Ok(Command::Exec { host: "pc".into(), command: "Get-ChildItem -Force".into(), timeout: 60, json: true })
+        );
+        assert_eq!(p(&["ls", "pc"]), Ok(Command::Ls { host: "pc".into(), path: String::new(), json: false }));
+        assert_eq!(
+            p(&["get", "pc", r"C:\a.txt", "--force"]),
+            Ok(Command::Get { host: "pc".into(), from: r"C:\a.txt".into(), to: None, force: true })
+        );
+    }
+
+    #[test]
     fn mistakes() {
         for bad in [
             &["open"][..],
@@ -98,6 +150,11 @@ mod tests {
             &["send", "pc", "a", "--to", "folder"],
             &["send", "pc", "a", "--password", "x"],
             &["list", "x"],
+            &["exec", "pc"],
+            &["exec", "pc", "-Force"],
+            &["exec", "pc", "--timeout", "0", "--", "x"],
+            &["ls", "pc", "a", "b"],
+            &["put", "pc", "a"],
             &["ssh", "pc"],
         ] {
             assert!(p(bad).is_err(), "{bad:?}");

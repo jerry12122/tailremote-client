@@ -52,7 +52,7 @@ export function confirmRemove(host: Host) {
     'danger',
   );
   const cancel = button('取消', () => alertBox.close());
-  show(alertBox, `要移除「${host.name}」嗎？`, '這台主機的設定和保存的存取碼會一起刪除。遠端電腦不受影響。', [], [cancel, remove]);
+  show(alertBox, `要移除「${host.name}」嗎？`, '這台主機的設定和保存的密碼會一起刪除。遠端電腦不受影響。', [], [cancel, remove]);
   cancel.focus();
 }
 
@@ -146,15 +146,15 @@ export function editHost(host: Host, platform: string) {
   const [certRow, cert] = toggle('接受自簽憑證', '只在這台主機是你的時候打開。下次開啟時生效。', host.allowInvalidCert);
   const code = el('input', { name: 'code', type: 'password', autocomplete: 'off', maxLength: 256 });
   const store = mac ? 'macOS 鑰匙圈' : 'Windows 認證管理員';
-  const forget = button('忘記存取碼', async () => {
+  const forget = button('忘記密碼', async () => {
     const failed = await attempt(() => invoke('clear_credential', { id: host.id }));
     if (failed) return c.fail(failed);
     forget.remove();
-    code.placeholder = '6 位存取碼';
+    code.placeholder = '密碼';
     code.focus();
   });
-  const c = field('存取碼', code, `保存在 ${store}。Tailscale 主機不用填。`, host.hasCredential ? forget : undefined);
-  code.placeholder = host.hasCredential ? '已保存' : '6 位存取碼';
+  const c = field('密碼', code, `保存在 ${store}。用來登入主機，也給遠端工具和 trc 使用。`, host.hasCredential ? forget : undefined);
+  code.placeholder = host.hasCredential ? '已保存' : '密碼';
 
   const name = nameInput(host);
   const n = field('名稱', name, originalHint(host));

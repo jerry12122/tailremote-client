@@ -117,6 +117,12 @@ mod win {
                 let mut uri = PWSTR::null();
                 args.RequestUri(&mut uri)?;
                 let ours = Url::parse(&take_pwstr(uri)).is_ok_and(|u| same_origin(&u, &home));
+                // 只放行和第一次記下的指紋相同的憑證
+                let ours = ours && {
+                    let mut pem = PWSTR::null();
+                    args.ServerCertificate()?.ToPemEncoding(&mut pem)?;
+                    trc_net::pins::check_pem(trc_net::authority(&home), &take_pwstr(pem))
+                };
                 args.SetAction(if ours {
                     COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW
                 } else {

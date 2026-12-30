@@ -28,6 +28,17 @@ fn main() {
         "clear_transfers",
         "reveal_transfer",
         "open_accessibility_settings",
+        "show_tools",
+        "tool_list",
+        "tool_mkdir",
+        "local_list",
+        "tool_upload",
+        "tool_download",
+        "term_open",
+        "term_read",
+        "term_write",
+        "term_resize",
+        "term_close",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("tauri build");
     embed_loader();

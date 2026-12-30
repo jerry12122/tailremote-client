@@ -174,6 +174,10 @@ function menu(payload: string) {
   if (action === 'tab') void open(host, false);
   if (action === 'window') void open(host, true);
   if (action === 'send') void showTransfers(host.id);
+  if (action === 'tools')
+    void attempt(() => invoke('show_tools', { id: host.id })).then((failed) => {
+      if (failed) alertMessage(`無法開啟「${host.name}」的遠端工具`, failed);
+    });
   if (action === 'close') void shell.close(host.id);
   if (action === 'others') void shell.closeOthers(host.id);
   if (action === 'edit') edit(host);

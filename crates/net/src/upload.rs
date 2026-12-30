@@ -39,7 +39,7 @@ impl Destination {
 pub enum Error {
     Unreachable,
     Certificate,
-    /// 主機要存取碼，但系統鑰匙圈裡沒有
+    /// 主機要密碼，但系統鑰匙圈裡沒有
     CodeNeeded,
     CodeWrong,
     /// 失敗太多次，主機要求等待的秒數
@@ -60,9 +60,9 @@ impl Error {
         match self {
             Self::Unreachable => format!("連不上 {host}"),
             Self::Certificate => format!("{host} 的憑證無法驗證。確定是自己的主機的話，在主機設定裡接受它的憑證"),
-            Self::CodeNeeded => format!("{host} 需要存取碼。在主機設定裡存好，再試一次"),
-            Self::CodeWrong => format!("{host} 不接受存好的存取碼，請在主機設定裡更新"),
-            Self::Wait(s) => format!("{host} 收到太多次錯誤的存取碼，請等 {s} 秒再試"),
+            Self::CodeNeeded => format!("{host} 需要密碼。在主機設定裡存好，再試一次"),
+            Self::CodeWrong => format!("{host} 不接受存好的密碼，請在主機設定裡更新"),
+            Self::Wait(s) => format!("{host} 收到太多次錯誤的密碼，請等 {s} 秒再試"),
             Self::Refused(status, why) => format!("{host} 不收這個要求（{status}）{why}"),
             Self::Io(why) => why.clone(),
         }
@@ -112,7 +112,7 @@ impl<'a> Uploader<'a> {
         Self { dialer, url, accept_invalid, to, transfer: transfer_id(), cookie: None }
     }
 
-    /// 用存取碼登入。碼錯了不會重試：主機一分鐘只容許錯五次，再試會害瀏覽器也登不進去。
+    /// 用密碼登入。碼錯了不會重試：主機一分鐘只容許錯五次，再試會害瀏覽器也登不進去。
     pub async fn login(&mut self, code: &str) -> Result<(), Error> {
         let body = json!({ "token": code }).to_string();
         let reply = self.send("/api/auth", &[("Content-Type", "application/json")], body.as_bytes(), body.len() as u64, |_| {}).await?;
@@ -127,7 +127,7 @@ impl<'a> Uploader<'a> {
                 Ok(())
             }
             401 => Err(Error::CodeWrong),
-            // Tailscale 模式不用存取碼，也沒有這個網址
+            // 原版主機的 Tailscale 模式沒有這個網址
             404 | 405 => Ok(()),
             _ => Err(refused(&reply)),
         }
@@ -311,7 +311,7 @@ pub(crate) mod tests {
         assert!(seen[1].0.contains("X-Destination: clipboard\r\n"));
         assert!(seen[2].1.is_empty());
         assert_eq!(seen[3].1, br#"{"files":["t/1","t/2"]}"#);
-        // 存取碼只出現在登入那一次的內容裡，不會進標頭或網址
+        // 密碼只出現在登入那一次的內容裡，不會進標頭或網址
         assert!(seen.iter().all(|(head, _)| !head.contains("s3cret")));
     }
 

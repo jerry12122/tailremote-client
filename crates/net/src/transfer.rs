@@ -580,7 +580,7 @@ mod tests {
             t.add("h", Destination::Downloads, vec![file.clone()]).unwrap();
         }
         let all = settle(&t).await;
-        assert!(all.iter().all(|v| v.state == State::Failed && v.message.contains("不接受存好的存取碼")), "{all:?}");
+        assert!(all.iter().all(|v| v.state == State::Failed && v.message.contains("不接受存好的密碼")), "{all:?}");
         assert_eq!(seen.lock().unwrap().len(), 1, "主機一分鐘只容許錯五次");
     }
 

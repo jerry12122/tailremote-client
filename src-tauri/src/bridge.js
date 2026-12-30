@@ -103,13 +103,15 @@
     const deadline = Date.now() + 20000;
     const timer = setInterval(() => {
       const form = document.getElementById('authForm');
-      const cell = form && !form.hidden && form.querySelector('.authCode input');
+      const cell = form && !form.hidden && form.querySelector('#authToken');
       if (filled || Date.now() > deadline || (form && form.classList.contains('invalid'))) return clearInterval(timer);
       if (!cell || cell.value || !cell.getClientRects().length) return;
       filled = true;
       clearInterval(timer);
       cell.value = code;
       cell.dispatchEvent(new InputEvent('input', { bubbles: true, data: code }));
+      // 修改版主機是單一密碼欄位，要自己送出；原版的六格表單輸入完會自己送
+      if (cell.type === 'password') form.requestSubmit();
     }, 150);
   }
 

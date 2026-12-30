@@ -2,6 +2,7 @@
 name = "trc-cli"
 version = "0.5.0"
 edition = "2021"
+license = "AGPL-3.0-only"
 description = "TailRemote Client 的指令列"
 
 [[bin]]

@@ -1,6 +1,8 @@
 //! 主控台和指令列共用的部分：連線、檢查主機、讀 Tailscale 清單、存取碼。
 pub mod http;
+pub mod pins;
 pub mod probe;
+pub mod remote;
 pub mod secrets;
 pub mod tailnet;
 pub mod transfer;
@@ -56,11 +58,19 @@ impl Dialer {
             return Ok(Box::new(tcp));
         }
         let tls = if accept_invalid { &self.lax } else { &self.strict };
-        Ok(Box::new(tls.connect(&name, tcp).await.map_err(|_| Failure::Tls)?))
+        let stream = tls.connect(&name, tcp).await.map_err(|_| Failure::Tls)?;
+        // 不驗憑證鏈時，改認第一次記下的指紋
+        if accept_invalid {
+            let cert = stream.get_ref().peer_certificate().ok().flatten().and_then(|c| c.to_der().ok());
+            if !cert.is_some_and(|der| pins::check(authority(url), &der)) {
+                return Err(Failure::Tls);
+            }
+        }
+        Ok(Box::new(stream))
     }
 }
 
 /// 網址裡的「主機:埠」，和瀏覽器放進 Host 標頭的一樣（預設埠不寫）。
-pub(crate) fn authority(url: &Url) -> &str {
+pub fn authority(url: &Url) -> &str {
     &url[url::Position::BeforeHost..url::Position::AfterPort]
 }

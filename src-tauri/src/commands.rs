@@ -95,6 +95,12 @@ pub fn set_prefs(
         Ok(())
     })?;
     state.capture.set_enabled(&window_label(&id), capture);
+    // 取消「接受自簽憑證」就忘掉記下的指紋，之後重新勾選會再記一次
+    if !allow_invalid_cert {
+        if let Some(url) = state.find(&id).and_then(|h| url::Url::parse(&h.url).ok()) {
+            trc_net::pins::forget(trc_net::authority(&url));
+        }
+    }
     publish(&app);
     state.reprobe.notify_one();
     Ok(())
@@ -103,15 +109,15 @@ pub fn set_prefs(
 #[tauri::command]
 pub async fn set_credential(view: Webview, app: AppHandle, id: String, code: String) -> Result<()> {
     hub_only(&view)?;
-    let code = code.trim();
+    // 密碼原樣保存，前後的空白也算
     if code.is_empty() || code.len() > 256 {
-        return Err("請輸入存取碼".into());
+        return Err("請輸入密碼".into());
     }
     let state = app.state::<AppState>();
     if state.find(&id).is_none() {
         return Err("找不到這台主機".into());
     }
-    secrets::set(&id, code)?;
+    secrets::set(&id, &code)?;
     mark_credential(&app, &id, true)
 }
 

@@ -1,6 +1,7 @@
 //! `trc`：不用打開桌面程式也能列出主機、開遠端視窗、送檔案。
 mod args;
 mod launch;
+mod remote;
 mod text;
 
 use args::Command;
@@ -31,13 +32,21 @@ TailRemote 指令列
   trc list                      列出主機和狀態
   trc open <主機>               開啟遠端視窗
   trc send <主機> <檔案>...     把檔案送到主機的「下載」
+  trc exec <主機> -- <指令>     在遠端的 PowerShell 執行指令
+  trc ls <主機> [資料夾]        列出遠端資料夾
+  trc get <主機> <遠端檔> [本機] 取回檔案
+  trc put <主機> <本機檔> <遠端路徑>
 
 選項
   list --json                   輸出 JSON，給腳本用
   send --to <位置>              downloads、desktop 或 clipboard
+  exec --timeout <秒>           1 到 600，預設 60
+  exec、ls --json               輸出 JSON
+  get、put --force              覆蓋已經存在的檔案
 
 <主機> 可以是名稱、Tailscale 名稱、IP 或網址，要完整。
-新增主機、存取碼和憑證設定都在 TailRemote 桌面程式裡。
+新增主機、密碼和憑證設定都在 TailRemote 桌面程式裡。
+exec、ls、get、put 要主機開放權限，而且存過密碼。
 ";
 
 type Result<T> = std::result::Result<T, String>;
@@ -71,6 +80,14 @@ async fn run(command: Command) -> Result<()> {
             print(&format!("正在開啟 {}\n", clean(&host.name)))
         }
         Command::Send { host, files, to } => send(&host, files, to).await,
+        // 讓腳本拿得到遠端指令的結束碼
+        Command::Exec { host, command, timeout, json } => match remote::exec(&host, &command, timeout, json).await? {
+            0 => Ok(()),
+            code => std::process::exit(code.into()),
+        },
+        Command::Ls { host, path, json } => remote::ls(&host, &path, json).await,
+        Command::Get { host, from, to, force } => remote::get(&host, &from, to, force).await,
+        Command::Put { host, from, to, force } => remote::put(&host, &from, &to, force).await,
     }
 }
 
@@ -178,7 +195,7 @@ async fn send(query: &str, files: Vec<PathBuf>, to: Destination) -> Result<()> {
     let dialer = Dialer::new().map_err(|e| e.to_string())?;
     let mut up = Uploader::new(&dialer, &url, host.prefs.allow_invalid_cert, to);
     if host.prefs.has_credential {
-        let code = secrets::get(&host.id).ok_or(format!("系統鑰匙圈裡讀不到 {name} 的存取碼，請在 TailRemote 桌面程式的主機設定裡重新存一次"))?;
+        let code = secrets::get(&host.id).ok_or(format!("系統鑰匙圈裡讀不到 {name} 的密碼，請在 TailRemote 桌面程式的主機設定裡重新存一次"))?;
         up.login(&code).await.map_err(explain)?;
     }
     let mut progress = Progress::new(total);
