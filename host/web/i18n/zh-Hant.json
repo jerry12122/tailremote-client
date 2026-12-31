@@ -132,6 +132,7 @@
   "transfer.cancel": "取消",
   "transfer.cancelled": "已取消",
   "transfer.emptyFolder": "拖放的資料夾中沒有檔案。",
+  "transfer.unreadable": "讀不了這個檔案。可能正在使用中、已移走，或你沒有權限。",
   "transfer.savedToDownloads": "已儲存至下載資料夾",
   "transfer.savedToDesktop": "已儲存至桌面",
   "transfer.copiedToClipboard": "已複製至遠端剪貼簿",

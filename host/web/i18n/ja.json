@@ -132,6 +132,7 @@
   "transfer.cancel": "キャンセル",
   "transfer.cancelled": "キャンセル済み",
   "transfer.emptyFolder": "ドロップされたフォルダにファイルがありません。",
+  "transfer.unreadable": "ファイルを読み込めませんでした。使用中か、移動されたか、権限がない可能性があります。",
   "transfer.savedToDownloads": "ダウンロードに保存しました",
   "transfer.savedToDesktop": "デスクトップに保存しました",
   "transfer.copiedToClipboard": "リモートクリップボードにコピーしました",

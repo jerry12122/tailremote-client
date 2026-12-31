@@ -132,6 +132,7 @@
   "transfer.cancel": "Abbrechen",
   "transfer.cancelled": "Abgebrochen",
   "transfer.emptyFolder": "Keine Dateien im abgelegten Ordner gefunden.",
+  "transfer.unreadable": "Datei konnte nicht gelesen werden. Sie wird evtl. verwendet, wurde verschoben oder Ihnen fehlt die Berechtigung.",
   "transfer.savedToDownloads": "In Downloads gespeichert",
   "transfer.savedToDesktop": "Auf dem Schreibtisch gespeichert",
   "transfer.copiedToClipboard": "In Remote-Zwischenablage kopiert",

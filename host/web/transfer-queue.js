@@ -110,25 +110,47 @@ function sendUploadXhr({ file, isDir = false, name = '', relPath, destination, d
   });
 }
 
-export async function uploadPastedFiles(files, { signal, timeoutMs = 10000, keepAlive } = {}) {
+// `files` are pasted Files, or the walked items of a pasted folder ({ file, isDir, name, relPath }).
+export async function uploadPastedFiles(files, { signal, timeoutMs = 10000, keepAlive, onFolderProgress } = {}) {
   const transferId = makeTransferId();
-  const uploadedPaths = [];
-  for (const file of files) {
+  // Only the top level goes on the clipboard: a folder brings its contents with it.
+  const roots = new Set();
+  const items = files.map((f) => (f.relPath ? f : { file: f, name: f.name, relPath: '' }));
+  const folder = items.find((item) => item.relPath.includes('/') || item.isDir)?.relPath.split('/')[0];
+  let done = 0;
+  const total = items.filter((item) => !item.isDir).length;
+  for (const item of items) {
     if (signal?.aborted) throw Object.assign(new Error(t('transfer.cancelled')), { aborted: true });
     keepAlive?.();
-    const res = await sendUploadXhr({
-      file,
-      relPath: '',
-      destination: 'clipboard',
-      transferId,
-      signal,
-      timeoutMs,
-      onActivity: keepAlive,
-    });
+    if (folder) onFolderProgress?.(folder, done, total);
+    let res;
+    try {
+      res = await sendUploadXhr({
+        file: item.file,
+        isDir: item.isDir,
+        name: item.name,
+        relPath: item.relPath,
+        destination: 'clipboard',
+        transferId,
+        signal,
+        timeoutMs,
+        onActivity: keepAlive,
+      });
+    } catch (err) {
+      if (err.aborted || err.timedOut) throw err;
+      // The browser reports a file it cannot open as a network error.
+      const unreadable = item.file && (await item.file.slice(0, 1).arrayBuffer().then(() => false, () => true));
+      const reason = unreadable ? t('transfer.unreadable') : err.message;
+      throw new Error(`${item.relPath || item.name}: ${reason}`);
+    }
     if (signal?.aborted) throw Object.assign(new Error(t('transfer.cancelled')), { aborted: true });
     keepAlive?.();
-    uploadedPaths.push(res?.path || `${transferId}/${res?.name || file.name}`);
+    if (!item.isDir) done++;
+    const path = res?.path || `${transferId}/${item.relPath || res?.name || item.name}`;
+    roots.add(path.split('/').slice(0, 2).join('/'));
   }
+  if (folder) onFolderProgress?.(folder, done, total);
+  const uploadedPaths = [...roots];
   if (uploadedPaths.length > 0) {
     if (signal?.aborted) throw Object.assign(new Error(t('transfer.cancelled')), { aborted: true });
     const commitCtrl = new AbortController();

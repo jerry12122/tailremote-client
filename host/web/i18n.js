@@ -151,6 +151,7 @@ const EN_DICT = {
   "transfer.cancel": "Cancel",
   "transfer.cancelled": "Cancelled",
   "transfer.emptyFolder": "No files found in dropped folder.",
+  "transfer.unreadable": "Couldn't read the file. It may be in use, moved, or you may not have permission.",
   "transfer.savedToDownloads": "Saved to Downloads",
   "transfer.savedToDesktop": "Saved to Desktop",
   "transfer.copiedToClipboard": "Copied to remote clipboard",

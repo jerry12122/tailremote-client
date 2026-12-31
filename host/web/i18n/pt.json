@@ -132,6 +132,7 @@
   "transfer.cancel": "Cancelar",
   "transfer.cancelled": "Cancelado",
   "transfer.emptyFolder": "Nenhum arquivo encontrado na pasta arrastada.",
+  "transfer.unreadable": "Não foi possível ler o arquivo. Ele pode estar em uso, ter sido movido ou você não tem permissão.",
   "transfer.savedToDownloads": "Salvo em Downloads",
   "transfer.savedToDesktop": "Salvo na Área de Trabalho",
   "transfer.copiedToClipboard": "Copiado para a área de transferência remota",

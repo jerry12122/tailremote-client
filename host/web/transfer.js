@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { collectDroppedItems } from './clipboard-data.js';
 import { installClipboard } from './transfer-clipboard.js';
 import { createTransferQueue } from './transfer-queue.js';
 
@@ -8,93 +9,6 @@ const DROP_PROBE_THROTTLE_MS = 130;
 const DROP_PROBE_MOVE_PX = 12;
 const DROP_STALE_PX = 16;
 const DROP_FINAL_PROBE_TIMEOUT_MS = 280;
-
-async function readAllDirectoryEntries(dirEntry) {
-  const reader = dirEntry.createReader();
-  const entries = [];
-  while (true) {
-    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
-    if (!batch || batch.length === 0) break;
-    entries.push(...batch);
-  }
-  return entries;
-}
-
-async function walkEntry(entry, prefix, topLevel, isTopDir, out) {
-  if (entry.isFile) {
-    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-    const relPath = prefix ? `${prefix}/${entry.name}` : (file.name || entry.name || 'file');
-    out.push({
-      isDir: false,
-      file,
-      name: file.name || entry.name || 'file',
-      relPath,
-      topLevel,
-      isTopDir,
-      size: Number(file.size) || 0,
-      uploadedBytes: 0,
-      status: 'pending',
-    });
-    return;
-  }
-  if (entry.isDirectory) {
-    const children = await readAllDirectoryEntries(entry);
-    const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (children.length === 0) {
-      out.push({
-        isDir: true,
-        file: null,
-        name: entry.name || 'folder',
-        relPath: nextPrefix,
-        topLevel,
-        isTopDir: true,
-        size: 0,
-        uploadedBytes: 0,
-        status: 'pending',
-      });
-      return;
-    }
-    for (const child of children) {
-      await walkEntry(child, nextPrefix, topLevel, true, out);
-    }
-  }
-}
-
-async function collectDroppedItems(entries, fallbackFiles) {
-  const items = [];
-  const topLevelNames = [];
-  if (entries.length > 0) {
-    for (const entry of entries) {
-      const name = entry.name || 'file';
-      const isDir = Boolean(entry.isDirectory);
-      topLevelNames.push({ name, isDir });
-      await walkEntry(entry, '', name, isDir, items);
-    }
-    return { items, topLevelNames };
-  }
-
-  const seenTop = new Set();
-  for (const file of fallbackFiles) {
-    const relPath = file.webkitRelativePath || file.name || 'file';
-    const slash = relPath.indexOf('/');
-    const isTopDir = slash > 0;
-    const topLevel = isTopDir ? relPath.slice(0, slash) : relPath;
-    if (!seenTop.has(topLevel)) {
-      seenTop.add(topLevel);
-      topLevelNames.push({ name: topLevel, isDir: isTopDir });
-    }
-    items.push({
-      file,
-      relPath,
-      topLevel,
-      isTopDir,
-      size: Number(file.size) || 0,
-      uploadedBytes: 0,
-      status: 'pending',
-    });
-  }
-  return { items, topLevelNames };
-}
 
 export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostName, restoreStageFocus }) {
   let toastTimer = null;

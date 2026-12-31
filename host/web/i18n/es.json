@@ -132,6 +132,7 @@
   "transfer.cancel": "Cancelar",
   "transfer.cancelled": "Cancelado",
   "transfer.emptyFolder": "No se encontraron archivos en la carpeta.",
+  "transfer.unreadable": "No se pudo leer el archivo. Puede estar en uso, haberse movido o no tienes permiso.",
   "transfer.savedToDownloads": "Guardado en Descargas",
   "transfer.savedToDesktop": "Guardado en el Escritorio",
   "transfer.copiedToClipboard": "Copiado al portapapeles remoto",

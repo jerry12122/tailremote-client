@@ -7,6 +7,7 @@
 - 區網直連改用 HTTPS（自簽憑證，TLS 1.2）。
 - 新增遠端 API：列目錄、讀寫檔案、執行指令、終端機（ConPTY），一律用登入使用者的身分。
 - 官方自動更新來源停用。
+- 網頁：貼上資料夾會保留目錄結構上傳（原版只貼得了單一檔案），失敗時指出是哪個檔案。
 - Linux 主機：設了 `TAILREMOTE_BIND`（前面有代理）時，`up --direct` 沿用設定檔的 `directNetwork.token`，不另外產生，也不印到畫面上。
 - Linux 主機：新增 `linux/tailremote-session.sh`，跟著作用中的桌面工作階段切換上游主機與 kms 主機。
 - Linux 主機：`-DTAILREMOTE_MPP=ON` 讓上游主機也用 Rockchip MPP 編碼（共用 `linux/kms/encoder_mpp.c`）；RGA 讀不了的 DMA-BUF（非 linear、有偏移、上下顛倒）改走共享記憶體擷取。

@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { copyTextViaExecCommand, extractClipboardData, readClipboardPayload } from './clipboard-data.js';
+import { collectDroppedItems, copyTextViaExecCommand, extractClipboardData, readClipboardPayload } from './clipboard-data.js';
 import { t } from './i18n.js';
 import { formatBytes, uploadPastedFiles } from './transfer-queue.js';
 
@@ -325,12 +325,25 @@ export function installClipboard({
     let local;
     if (pastedPayload !== undefined) {
       if (pastedPayload?.kind === 'files' && pastedPayload.files?.length > 0) {
-        const { files } = pastedPayload;
-        const sig =
-          files.length === 1 && files[0].type?.startsWith('image/')
-            ? await imageSig(files[0], files[0].type)
-            : filesSig(files);
-        local = { kind: 'files', files, sig };
+        const { files, entries } = pastedPayload;
+        if (entries) {
+          let items;
+          try {
+            ({ items } = await collectDroppedItems(entries, [], keepAlive));
+          } catch {
+            showTransferToast(t('transfer.unreadable'), { autoHideMs: 4000 });
+            return false;
+          }
+          // The folder's own size and mtime don't change when something deeper does.
+          const sig = 'tree:' + items.map((i) => `${i.relPath}:${i.size}:${i.file?.lastModified}`).join('|');
+          local = { kind: 'files', files: items, sig };
+        } else {
+          const sig =
+            files.length === 1 && files[0].type?.startsWith('image/')
+              ? await imageSig(files[0], files[0].type)
+              : filesSig(files);
+          local = { kind: 'files', files, sig };
+        }
       } else if (pastedPayload?.kind === 'html' && pastedPayload.html) {
         const text = pastedPayload.text || '';
         local = { kind: 'html', html: pastedPayload.html, text, sig: htmlSig(pastedPayload.html, text) };
@@ -411,7 +424,16 @@ export function installClipboard({
       clipboardPostInFlight++;
       try {
         if (local.kind === 'files') {
-          await uploadPastedFiles(local.files, { signal: postCtrl.signal, timeoutMs: PASTE_UPLOAD_STALL_TIMEOUT_MS, keepAlive });
+          await uploadPastedFiles(local.files, {
+            signal: postCtrl.signal,
+            timeoutMs: PASTE_UPLOAD_STALL_TIMEOUT_MS,
+            keepAlive,
+            onFolderProgress: (name, done, total) => {
+              // Expires by itself so a cancelled paste doesn't leave it on screen.
+              if (done < total) showTransferToast(t('transfer.folderProgress', { name, done, total }), { autoHideMs: 15000 });
+              else hideTransferToast();
+            },
+          });
         } else if (local.kind === 'html') {
           await fetchClipboardJson('POST', { html: local.html, text: local.text }, { signal: postCtrl.signal, timeoutMs: CLIPBOARD_POST_TIMEOUT_MS });
         } else if (local.kind === 'text') {

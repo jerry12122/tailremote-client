@@ -7,8 +7,101 @@ export function mimeToExt(type) {
   return 'png';
 }
 
+async function readAllDirectoryEntries(dirEntry) {
+  const reader = dirEntry.createReader();
+  const entries = [];
+  while (true) {
+    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!batch || batch.length === 0) break;
+    entries.push(...batch);
+  }
+  return entries;
+}
+
+async function walkEntry(entry, prefix, topLevel, isTopDir, out, onStep) {
+  onStep?.();
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    const relPath = prefix ? `${prefix}/${entry.name}` : (file.name || entry.name || 'file');
+    out.push({
+      isDir: false,
+      file,
+      name: file.name || entry.name || 'file',
+      relPath,
+      topLevel,
+      isTopDir,
+      size: Number(file.size) || 0,
+      uploadedBytes: 0,
+      status: 'pending',
+    });
+    return;
+  }
+  if (entry.isDirectory) {
+    const children = await readAllDirectoryEntries(entry);
+    const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (children.length === 0) {
+      out.push({
+        isDir: true,
+        file: null,
+        name: entry.name || 'folder',
+        relPath: nextPrefix,
+        topLevel,
+        isTopDir: true,
+        size: 0,
+        uploadedBytes: 0,
+        status: 'pending',
+      });
+      return;
+    }
+    for (const child of children) {
+      await walkEntry(child, nextPrefix, topLevel, true, out, onStep);
+    }
+  }
+}
+
+export async function collectDroppedItems(entries, fallbackFiles, onStep) {
+  const items = [];
+  const topLevelNames = [];
+  if (entries.length > 0) {
+    for (const entry of entries) {
+      const name = entry.name || 'file';
+      const isDir = Boolean(entry.isDirectory);
+      topLevelNames.push({ name, isDir });
+      await walkEntry(entry, '', name, isDir, items, onStep);
+    }
+    return { items, topLevelNames };
+  }
+
+  const seenTop = new Set();
+  for (const file of fallbackFiles) {
+    const relPath = file.webkitRelativePath || file.name || 'file';
+    const slash = relPath.indexOf('/');
+    const isTopDir = slash > 0;
+    const topLevel = isTopDir ? relPath.slice(0, slash) : relPath;
+    if (!seenTop.has(topLevel)) {
+      seenTop.add(topLevel);
+      topLevelNames.push({ name: topLevel, isDir: isTopDir });
+    }
+    items.push({
+      file,
+      relPath,
+      topLevel,
+      isTopDir,
+      size: Number(file.size) || 0,
+      uploadedBytes: 0,
+      status: 'pending',
+    });
+  }
+  return { items, topLevelNames };
+}
+
 export function extractClipboardData(dt) {
   if (!dt) return { kind: 'empty' };
+  // A pasted folder shows up in dt.files as an unreadable zero-byte File; only its entry can be walked.
+  // Entries must be taken now: the DataTransfer is emptied once the paste handler returns.
+  const entries = Array.from(dt.items || [])
+    .map((item) => item.webkitGetAsEntry?.())
+    .filter(Boolean);
   const rawFiles = Array.from(dt.files || []);
   if (!rawFiles.length && dt.items) {
     for (const item of dt.items) {
@@ -29,7 +122,7 @@ export function extractClipboardData(dt) {
         lastModified: file.lastModified,
       });
     });
-    return { kind: 'files', files };
+    return entries.some((entry) => entry.isDirectory) ? { kind: 'files', files, entries } : { kind: 'files', files };
   }
   const html = dt.getData('text/html');
   const text = dt.getData('text/plain');
