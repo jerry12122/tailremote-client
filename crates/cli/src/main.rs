@@ -31,7 +31,7 @@ TailRemote 指令列
   trc list                      列出主機和狀態
   trc open <主機>               開啟遠端視窗
   trc trust <主機> [指紋]       顯示自簽憑證指紋；附上指紋就是確認信任
-  trc send <主機> <檔案>...     把檔案送到主機的「下載」
+  trc send <主機> <檔案>...     把檔案送到主機的家目錄
   trc exec <主機> -- <指令>     在遠端執行指令（Windows 是 PowerShell，Linux 是 sh）
   trc ls <主機> [資料夾]        列出遠端資料夾
   trc get <主機> <遠端檔> [本機] 取回檔案
@@ -39,7 +39,7 @@ TailRemote 指令列
 
 選項
   list --json                   輸出 JSON，給腳本用
-  send --to <位置>              downloads、desktop 或 clipboard
+  send --to <位置>              home（預設）、downloads、desktop 或 clipboard
   exec --timeout <秒>           1 到 600，預設 60
   exec、ls --json               輸出 JSON
   get、put --force              覆蓋已經存在的檔案
@@ -244,6 +244,8 @@ async fn send(query: &str, files: Vec<PathBuf>, to: Destination) -> Result<()> {
             up.put_on_clipboard(&stored).await.map_err(|e| format!("檔案到了，但放不進遠端的剪貼簿：{}", explain(e)))?;
             print(&format!("已放進 {name} 的剪貼簿，在那邊貼上就好\n"))
         }
+        Destination::Home if up.landed() == Some(Destination::Home) => print(&format!("檔案在 {name} 的家目錄\n")),
+        Destination::Home => print(&format!("{name} 不支援家目錄，檔案存到它的下載項目\n")),
         _ => Ok(()),
     }
 }

@@ -193,7 +193,7 @@ const showTransfers = (id: string | null) =>
 
 /** 拖到列表裡的主機上：直接送到它的下載項目，並打開傳輸視窗讓人看得到進度。 */
 async function send(host: Host, paths: string[]) {
-  const failed = await attempt(() => invoke('send_files', { id: host.id, to: 'downloads', paths }));
+  const failed = await attempt(() => invoke('send_files', { id: host.id, to: 'home', paths }));
   if (failed) alertMessage(`無法傳送到「${host.name}」`, failed);
   else void showTransfers(host.id);
 }

@@ -39,7 +39,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
                         Some(v) if v.starts_with('=') => v[1..].to_owned(),
                         _ => return Err(format!("沒有 {text} 這個選項。名稱開頭是減號時，前面先加 --")),
                     };
-                    to = Some(Destination::parse(&value).ok_or("--to 後面要接 downloads、desktop 或 clipboard")?);
+                    to = Some(Destination::parse(&value).ok_or("--to 後面要接 home、downloads、desktop 或 clipboard")?);
                 }
             },
             _ => plain.push(arg),
@@ -74,7 +74,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
             if files.is_empty() {
                 return Err("要指定至少一個檔案".into());
             }
-            Command::Send { host, files, to: to.unwrap_or(Destination::Downloads) }
+            Command::Send { host, files, to: to.unwrap_or(Destination::Home) }
         }
         "exec" => {
             let host = host(&mut plain)?;
@@ -126,10 +126,11 @@ mod tests {
         let send = |host: &str, files: &[&str], to| {
             Ok(Command::Send { host: host.into(), files: files.iter().map(PathBuf::from).collect(), to })
         };
-        assert_eq!(p(&["send", "pc", "a", "b"]), send("pc", &["a", "b"], Destination::Downloads));
+        assert_eq!(p(&["send", "pc", "a", "b"]), send("pc", &["a", "b"], Destination::Home));
+        assert_eq!(p(&["send", "--to", "downloads", "pc", "a"]), send("pc", &["a"], Destination::Downloads));
         assert_eq!(p(&["send", "--to", "desktop", "pc", "a"]), send("pc", &["a"], Destination::Desktop));
         assert_eq!(p(&["send", "pc", "a", "--to=clipboard"]), send("pc", &["a"], Destination::Clipboard));
-        assert_eq!(p(&["send", "--", "--to", "-x"]), send("--to", &["-x"], Destination::Downloads));
+        assert_eq!(p(&["send", "--", "--to", "-x"]), send("--to", &["-x"], Destination::Home));
     }
 
     #[test]

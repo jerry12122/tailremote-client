@@ -8,7 +8,10 @@ use std::{
     fs, io,
     path::Path,
     process,
-    sync::atomic::{AtomicU32, Ordering},
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        OnceLock,
+    },
     time::SystemTime,
 };
 use tokio::{io::AsyncRead, time::timeout};
@@ -16,6 +19,7 @@ use url::Url;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Destination {
+    Home,
     Downloads,
     Desktop,
     Clipboard,
@@ -23,11 +27,12 @@ pub enum Destination {
 
 impl Destination {
     pub fn parse(text: &str) -> Option<Self> {
-        [Self::Downloads, Self::Desktop, Self::Clipboard].into_iter().find(|d| d.name() == text)
+        [Self::Home, Self::Downloads, Self::Desktop, Self::Clipboard].into_iter().find(|d| d.name() == text)
     }
 
     pub fn name(self) -> &'static str {
         match self {
+            Self::Home => "home",
             Self::Downloads => "downloads",
             Self::Desktop => "desktop",
             Self::Clipboard => "clipboard",
@@ -108,11 +113,23 @@ pub struct Uploader<'a> {
     pub(crate) transfer: String,
     /// 登入後拿到的；同一台的下一批可以接著用
     pub(crate) cookie: Option<String>,
+    landed: OnceLock<Destination>,
 }
 
 impl<'a> Uploader<'a> {
     pub fn new(dialer: &'a Dialer, url: &'a Url, accept_invalid: bool, to: Destination) -> Self {
-        Self { dialer, url, accept_invalid, to, transfer: transfer_id(), cookie: None }
+        Self { dialer, url, accept_invalid, to, transfer: transfer_id(), cookie: None, landed: OnceLock::new() }
+    }
+
+    /// 主機實際放到哪裡，還沒有任何東西送到時是 None。
+    /// 不認得家目錄的主機（官方版）會改放到下載項目，並在回應裡照實說。
+    pub fn landed(&self) -> Option<Destination> {
+        self.landed.get().copied()
+    }
+
+    fn arrived(&self, answer: &Value) {
+        let fell_back = self.to == Destination::Home && answer["destination"].as_str() != Some("home");
+        let _ = self.landed.set(if fell_back { Destination::Downloads } else { self.to });
     }
 
     /// 用密碼登入。碼錯了不會重試：主機一分鐘只容許錯五次，再試會害瀏覽器也登不進去。
@@ -167,7 +184,10 @@ impl<'a> Uploader<'a> {
             return Err(Error::Io("主機收到的大小不對".into()));
         }
         match answer["path"].as_str().or(answer["name"].as_str()) {
-            Some(path) => Ok(path.to_owned()),
+            Some(path) => {
+                self.arrived(&answer);
+                Ok(path.to_owned())
+            }
             None => Err(Error::Io("這台主機的回應看不懂，可能不是 TailRemote".into())),
         }
     }
@@ -183,7 +203,9 @@ impl<'a> Uploader<'a> {
             ("X-Transfer-Id", self.transfer.as_str()),
             ("X-Destination", self.to.name()),
         ];
-        success(&self.send("/api/files/upload", &headers, &b""[..], 0, |_| {}).await?).map(drop)
+        let answer = success(&self.send("/api/files/upload", &headers, &b""[..], 0, |_| {}).await?)?;
+        self.arrived(&answer);
+        Ok(())
     }
 
     /// 檔案都到了之後，放進遠端的剪貼簿。
@@ -296,6 +318,22 @@ pub(crate) mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(name), bytes).unwrap();
         dir.join(name)
+    }
+
+    #[tokio::test]
+    async fn home_reports_where_the_host_really_put_it() {
+        let (url, dialer) = (Url::parse("http://127.0.0.1:1/").unwrap(), Dialer::new().unwrap());
+        for (answer, landed) in [
+            (json!({"destination": "home"}), Destination::Home),
+            // 官方版主機把不認得的位置改成下載項目
+            (json!({"destination": "downloads"}), Destination::Downloads),
+            (json!({}), Destination::Downloads),
+        ] {
+            let up = Uploader::new(&dialer, &url, false, Destination::Home);
+            assert_eq!(up.landed(), None);
+            up.arrived(&answer);
+            assert_eq!(up.landed(), Some(landed));
+        }
     }
 
     #[tokio::test]

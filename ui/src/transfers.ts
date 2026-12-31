@@ -7,13 +7,13 @@ import type { Health, Host, Job, Snapshot } from './types';
 
 const hostPicker = $<HTMLSelectElement>('host');
 const toPicker = $<HTMLSelectElement>('to');
-const PLACE: Record<string, string> = { downloads: '下載項目', desktop: '桌面', clipboard: '剪貼簿' };
+const PLACE: Record<string, string> = { home: '家目錄', downloads: '下載項目', desktop: '桌面', clipboard: '剪貼簿' };
 const collator = new Intl.Collator('zh-Hant', { numeric: true });
 
 let hosts: Host[] = [];
 let wanted = decodeURIComponent(location.hash.slice(1)) || localStorage.getItem('sendTo') || '';
-toPicker.value = localStorage.getItem('sendPlace') || 'downloads';
-if (!toPicker.value) toPicker.value = 'downloads';
+toPicker.value = localStorage.getItem('sendPlace') || 'home';
+if (!toPicker.value) toPicker.value = 'home';
 
 function fail(text: string | null) {
   $('error').hidden = !text;
@@ -66,7 +66,9 @@ function remaining(seconds: number): string {
 
 function describe(job: Job): string {
   const [done, all] = job.files;
-  const parts = [job.receive ? `來自 ${job.host}` : `到 ${job.host} 的${PLACE[job.to] ?? ''}`];
+  // 要送家目錄時，主機回話前不知道它認不認得，位置先不寫
+  const place = PLACE[job.to];
+  const parts = [job.receive ? `來自 ${job.host}` : place ? `到 ${job.host} 的${place}` : `到 ${job.host}`];
   const live = job.state === 'active';
   if (job.state === 'waiting') parts.push('等待中');
   if (job.state === 'preparing') parts.push('正在整理檔案');

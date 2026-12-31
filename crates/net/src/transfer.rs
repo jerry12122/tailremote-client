@@ -63,6 +63,8 @@ struct Job {
     host: String,
     title: String,
     to: Option<Destination>,
+    /// 主機實際放到哪裡
+    landed: Option<Destination>,
     roots: Vec<PathBuf>,
     transfer: String,
     state: State,
@@ -100,6 +102,14 @@ pub struct View {
 }
 
 impl Job {
+    /// 要送家目錄時，主機回話之前還不知道它認不認得，先不寫位置。
+    fn place(&self) -> &'static str {
+        match self.landed.or(self.to) {
+            Some(Destination::Home) if self.landed.is_none() => "",
+            to => to.map_or("", Destination::name),
+        }
+    }
+
     fn view(&self) -> View {
         let files = |items: &[Item]| items.iter().filter(|i| !i.folder).count();
         let (at, from) = self.since;
@@ -112,14 +122,19 @@ impl Job {
             receive: self.receive,
             host: self.host.clone(),
             title: self.title.clone(),
-            to: self.to.map_or("", Destination::name),
+            to: self.place(),
             state: self.state,
             sent: self.sent,
             total: self.total,
             files: (files(&self.items[..self.done]), files(&self.items)),
             left,
             current: self.current.clone(),
-            message: self.message.clone(),
+            message: match (self.to, self.landed) {
+                (Some(Destination::Home), Some(Destination::Downloads)) if self.state == State::Done => {
+                    "這台主機不支援家目錄，已改存到下載項目".into()
+                }
+                _ => self.message.clone(),
+            },
         }
     }
 }
@@ -193,6 +208,7 @@ impl Transfers {
             host: target.name,
             title,
             to: Some(to),
+            landed: None,
             roots,
             transfer: transfer_id(),
             state: State::Waiting,
@@ -220,6 +236,7 @@ impl Transfers {
             host,
             title: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             to: None,
+            landed: None,
             roots: Vec::new(),
             transfer: String::new(),
             state: State::Active,
@@ -411,6 +428,7 @@ impl Transfers {
             };
             base += item.size;
             self.edit(id, |j| {
+                j.landed = up.landed();
                 j.done = i + 1;
                 j.sent = base;
                 j.stored.extend(stored);
@@ -526,6 +544,21 @@ mod tests {
         .await
         .expect("一直沒有結束");
         t.snapshot()
+    }
+
+    /// 假主機的回應沒有 destination，和不認得家目錄的官方版一樣。
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_host_without_home_is_reported_as_downloads() {
+        let (url, seen) = host("").await;
+        let file = std::env::temp_dir().join(format!("trc-home-{}.txt", std::process::id()));
+        std::fs::write(&file, "x").unwrap();
+        let t = queue(&url, None);
+        t.add("h", Destination::Home, vec![file.clone()]).unwrap();
+        let view = settle(&t).await.remove(0);
+        std::fs::remove_file(file).unwrap();
+        assert_eq!(line(&seen.lock().unwrap()[0].0, "X-Destination"), Some("home"));
+        assert_eq!((view.state, view.to), (State::Done, "downloads"));
+        assert!(view.message.contains("下載項目"), "{}", view.message);
     }
 
     fn line<'a>(head: &'a str, name: &str) -> Option<&'a str> {

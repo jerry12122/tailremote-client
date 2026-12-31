@@ -170,7 +170,7 @@ await p.close();
   // 拖檔案到主機上
   await calls(t); const at = await t.$eval('[data-id="ts:d"]', e => { const r = e.getBoundingClientRect(); return { x: (r.left + 40) * devicePixelRatio, y: (r.top + 10) * devicePixelRatio }; });
   await t.evaluate((position) => { fire('tauri://drag-enter', { paths: ['C:\\a.txt'], position }); fire('tauri://drag-over', { position }); }, at); ok('只標出滑鼠下的主機', (await t.$$eval('.drop', e => e.map(x => x.dataset.id).join())) === 'ts:d'); await t.screenshot({ path: `${out}/drop-row.png` });
-  await t.evaluate((position) => fire('tauri://drag-drop', { paths: ['C:\\a.txt'], position }), at); await wait(40); let d = await calls(t); ok('放開後送到那一台並打開傳輸視窗', JSON.stringify(d) === JSON.stringify([['send_files', { id: 'ts:d', to: 'downloads', paths: ['C:\\a.txt'] }], ['show_transfers', { id: 'ts:d' }]]) && !(await t.$('.drop')), JSON.stringify(d));
+  await t.evaluate((position) => fire('tauri://drag-drop', { paths: ['C:\\a.txt'], position }), at); await wait(40); let d = await calls(t); ok('放開後送到那一台並打開傳輸視窗', JSON.stringify(d) === JSON.stringify([['send_files', { id: 'ts:d', to: 'home', paths: ['C:\\a.txt'] }], ['show_transfers', { id: 'ts:d' }]]) && !(await t.$('.drop')), JSON.stringify(d));
   await t.evaluate(() => fire('tauri://drag-drop', { paths: ['C:\\a.txt'], position: { x: 1200, y: 600 } })); await wait(30); ok('放在別的地方不會亂送', (await calls(t)).length === 0);
   // 很多分頁
   await t.evaluate(() => { snap = { ...snap, hosts: [...snap.hosts, ...Array.from({ length: 20 }, (_, k) => ({ ...snap.hosts[1], id: 'ts:x' + k, name: 'server-' + k }))] }; fire('state', snap); setTabs(Array.from({ length: 20 }, (_, k) => 'x' + k), 'x19'); }); await wait(60);
@@ -185,9 +185,9 @@ for (const scheme of ['light', 'dark']) {
   const pick = (s) => f.$eval(s, e => e.value);
   await f.screenshot({ path: `${out}/transfers-empty-${scheme}.png` });
   if (scheme === 'light') {
-    ok('傳輸視窗：先選好指定的主機', await pick('#host') === 'ts:d' && await pick('#to') === 'downloads');
+    ok('傳輸視窗：先選好指定的主機', await pick('#host') === 'ts:d' && await pick('#to') === 'home');
     ok('離線的主機排後面並標示', (await f.$$eval('#host option', o => o.map(x => x.textContent))).at(-1) === 'office-pc（離線）');
-    await calls(f); await f.click('#files'); await f.select('#to', 'desktop'); await f.click('#folder'); let c = await calls(f); ok('加入檔案和資料夾', JSON.stringify(c) === JSON.stringify([['pick_files', { id: 'ts:d', to: 'downloads', folder: false }], ['pick_files', { id: 'ts:d', to: 'desktop', folder: true }]]), JSON.stringify(c));
+    await calls(f); await f.click('#files'); await f.select('#to', 'desktop'); await f.click('#folder'); let c = await calls(f); ok('加入檔案和資料夾', JSON.stringify(c) === JSON.stringify([['pick_files', { id: 'ts:d', to: 'home', folder: false }], ['pick_files', { id: 'ts:d', to: 'desktop', folder: true }]]), JSON.stringify(c));
     await f.evaluate(() => fire('tauri://drag-over', { position: { x: 300, y: 600 } })); ok('拖曳時整區亮起', await f.$eval('body', b => b.classList.contains('dropping'))); await f.screenshot({ path: `${out}/transfers-drop.png` });
     await f.evaluate(() => fire('tauri://drag-drop', { paths: ['C:\\b & c'], position: { x: 300, y: 600 } })); await wait(30); c = await calls(f); ok('拖放送出', JSON.stringify(c) === JSON.stringify([['send_files', { id: 'ts:d', to: 'desktop', paths: ['C:\\b & c'] }]]) && !(await f.$eval('body', b => b.classList.contains('dropping'))));
     await f.evaluate(() => fire('target', 'ts:e')); ok('從別台打開時換主機', await pick('#host') === 'ts:e');
