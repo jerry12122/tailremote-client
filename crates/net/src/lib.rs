@@ -5,6 +5,7 @@ pub mod probe;
 pub mod remote;
 pub mod secrets;
 pub mod transfer;
+pub mod update;
 pub mod upload;
 
 pub use probe::{Health, Prober};
