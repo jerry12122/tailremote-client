@@ -29,16 +29,21 @@
 #define HIRES_PER_PX 3.6
 #define MOD_CAPSLOCK 16
 
-struct tr_input { int unused; };
+/* What one viewer is holding; the devices are shared by all of them. */
+struct tr_input {
+    bool down[KEY_CNT];
+    uint32_t synthetic; /* modifier bits pressed on the client's behalf */
+    bool zooming;       /* Ctrl held for a pinch gesture */
+    bool touching;
+};
 
 static struct {
     pthread_mutex_t mu;
     int keyboard, pointer, touch;
-    bool down[KEY_CNT];
-    uint32_t synthetic; /* modifier bits pressed on the client's behalf */
+    bool down[KEY_CNT];          /* what the devices currently report */
+    unsigned short holders[KEY_CNT]; /* viewers holding each key */
     double wheel_x, wheel_y;
     bool caps_led;
-    bool zooming;           /* Ctrl held for a pinch gesture */
     int tracking_id;
     bool touching;
 } g = {.mu = PTHREAD_MUTEX_INITIALIZER, .keyboard = -1, .pointer = -1, .touch = -1};
@@ -250,8 +255,13 @@ tr_input_t *tr_input_create_for_display(const char *display_id) {
     return tr_input_create();
 }
 
-static void set_key(int fd, int code, bool down) {
-    if (code <= 0 || code >= KEY_CNT || g.down[code] == down) return;
+/* A key stays down until the last viewer holding it lets go. */
+static void set_key(tr_input_t *in, int fd, int code, bool down) {
+    if (code <= 0 || code >= KEY_CNT || in->down[code] == down) return;
+    in->down[code] = down;
+    g.holders[code] += down ? 1 : -1;
+    down = g.holders[code] > 0;
+    if (g.down[code] == down) return;
     g.down[code] = down;
     emit(fd, EV_KEY, code, down);
     syn(fd);
@@ -306,8 +316,10 @@ void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
     static const int codes[5] = {BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BTN_SIDE, BTN_EXTRA};
     if (!in || button_index >= 5) return;
     pthread_mutex_lock(&g.mu);
-    if (button_index == 0 && g.touch >= 0) touch_locked(down);
-    else set_key(g.pointer, codes[button_index], down);
+    if (button_index == 0 && g.touch >= 0) {
+        in->touching = down;
+        touch_locked(down);
+    } else set_key(in, g.pointer, codes[button_index], down);
     pthread_mutex_unlock(&g.mu);
 }
 
@@ -348,13 +360,13 @@ void tr_input_magnify(tr_input_t *in, tr_magnify_phase_t phase,
     if (!in) return;
     pthread_mutex_lock(&g.mu);
     if (phase == TR_MAGNIFY_END) {
-        if (g.zooming) set_key(g.keyboard, KEY_LEFTCTRL, false);
-        g.zooming = false;
+        if (in->zooming) set_key(in, g.keyboard, KEY_LEFTCTRL, false);
+        in->zooming = false;
     } else {
         if (has_pos) move_locked(norm_x, norm_y);
-        if (!g.zooming && !g.down[KEY_LEFTCTRL]) {
-            set_key(g.keyboard, KEY_LEFTCTRL, true);
-            g.zooming = true;
+        if (!in->zooming && !in->down[KEY_LEFTCTRL]) {
+            set_key(in, g.keyboard, KEY_LEFTCTRL, true);
+            in->zooming = true;
         }
         double a = amount > 4 ? 4 : amount < -4 ? -4 : amount;
         /* -a*100 Wayland units, expressed in browser pixels. */
@@ -364,13 +376,13 @@ void tr_input_magnify(tr_input_t *in, tr_magnify_phase_t phase,
 }
 
 /* The compositor reports its CapsLock state through the keyboard LED. */
-static void sync_capslock_locked(bool want) {
+static void sync_capslock_locked(tr_input_t *in, bool want) {
     struct input_event ev;
     while (g.keyboard >= 0 && read(g.keyboard, &ev, sizeof(ev)) == (ssize_t)sizeof(ev))
         if (ev.type == EV_LED && ev.code == LED_CAPSL) g.caps_led = ev.value != 0;
     if (g.caps_led == want) return;
-    set_key(g.keyboard, KEY_CAPSLOCK, true);
-    set_key(g.keyboard, KEY_CAPSLOCK, false);
+    set_key(in, g.keyboard, KEY_CAPSLOCK, true);
+    set_key(in, g.keyboard, KEY_CAPSLOCK, false);
     g.caps_led = want; /* in case nothing writes LEDs back */
 }
 
@@ -382,19 +394,19 @@ void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods)
     for (int i = 0; i < 4; i++) is_mod |= code == k_mods[i].left || code == k_mods[i].right;
     /* On-screen keyboards send modifier flags without the modifier key itself. */
     if (down && !is_mod && code != KEY_CAPSLOCK)
-        sync_capslock_locked((mods & MOD_CAPSLOCK) != 0);
+        sync_capslock_locked(in, (mods & MOD_CAPSLOCK) != 0);
     if (down && !is_mod) {
         for (int i = 0; i < 4; i++)
-            if ((mods & k_mods[i].bit) && !g.down[k_mods[i].left] && !g.down[k_mods[i].right]) {
-                set_key(g.keyboard, k_mods[i].left, true);
-                g.synthetic |= k_mods[i].bit;
+            if ((mods & k_mods[i].bit) && !in->down[k_mods[i].left] && !in->down[k_mods[i].right]) {
+                set_key(in, g.keyboard, k_mods[i].left, true);
+                in->synthetic |= k_mods[i].bit;
             }
     }
-    set_key(g.keyboard, code, down);
+    set_key(in, g.keyboard, code, down);
     if (!down && !is_mod) {
         for (int i = 0; i < 4; i++)
-            if (g.synthetic & k_mods[i].bit) set_key(g.keyboard, k_mods[i].left, false);
-        g.synthetic = 0;
+            if (in->synthetic & k_mods[i].bit) set_key(in, g.keyboard, k_mods[i].left, false);
+        in->synthetic = 0;
     }
     pthread_mutex_unlock(&g.mu);
 }
@@ -402,7 +414,7 @@ void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods)
 /* uinput only knows keycodes, so anything beyond ASCII goes through the
  * clipboard. ponytail: assumes Ctrl+V pastes (terminals want Ctrl+Shift+V) and
  * leaves the text in the remote clipboard. */
-static bool paste_non_ascii(const char *text) {
+static bool paste_non_ascii(tr_input_t *in, const char *text) {
     const char *c = text;
     while (*c && !(*c & 0x80)) c++;
     if (!*c) return false;
@@ -412,11 +424,11 @@ static bool paste_non_ascii(const char *text) {
     }
     usleep(50000); /* let wl-copy claim the selection */
     pthread_mutex_lock(&g.mu);
-    bool ctrl = g.down[KEY_LEFTCTRL];
-    set_key(g.keyboard, KEY_LEFTCTRL, true);
-    set_key(g.keyboard, KEY_V, true);
-    set_key(g.keyboard, KEY_V, false);
-    if (!ctrl) set_key(g.keyboard, KEY_LEFTCTRL, false);
+    bool ctrl = in->down[KEY_LEFTCTRL];
+    set_key(in, g.keyboard, KEY_LEFTCTRL, true);
+    set_key(in, g.keyboard, KEY_V, true);
+    set_key(in, g.keyboard, KEY_V, false);
+    if (!ctrl) set_key(in, g.keyboard, KEY_LEFTCTRL, false);
     pthread_mutex_unlock(&g.mu);
     return true;
 }
@@ -429,7 +441,7 @@ void tr_input_text(tr_input_t *in, const char *utf8_text) {
         KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL, KEY_LEFTBRACE, KEY_RIGHTBRACE, KEY_BACKSLASH,
         KEY_SEMICOLON, KEY_APOSTROPHE, KEY_COMMA, KEY_DOT, KEY_SLASH, KEY_SPACE, KEY_TAB,
         KEY_ENTER};
-    if (!in || !utf8_text || paste_non_ascii(utf8_text)) return;
+    if (!in || !utf8_text || paste_non_ascii(in, utf8_text)) return;
     pthread_mutex_lock(&g.mu);
     for (const char *c = utf8_text; *c; c++) {
         int code = 0;
@@ -446,10 +458,11 @@ void tr_input_text(tr_input_t *in, const char *utf8_text) {
             code = codes[hit - plain];
         }
         if (!code) continue;
-        if (shift) set_key(g.keyboard, KEY_LEFTSHIFT, true);
-        set_key(g.keyboard, code, true);
-        set_key(g.keyboard, code, false);
-        if (shift) set_key(g.keyboard, KEY_LEFTSHIFT, false);
+        bool held = in->down[KEY_LEFTSHIFT];
+        if (shift) set_key(in, g.keyboard, KEY_LEFTSHIFT, true);
+        set_key(in, g.keyboard, code, true);
+        set_key(in, g.keyboard, code, false);
+        if (shift && !held) set_key(in, g.keyboard, KEY_LEFTSHIFT, false);
     }
     pthread_mutex_unlock(&g.mu);
 }
@@ -458,11 +471,12 @@ void tr_input_release_all(tr_input_t *in) {
     if (!in) return;
     pthread_mutex_lock(&g.mu);
     for (int code = 1; code < KEY_CNT; code++)
-        if (g.down[code]) set_key(code >= BTN_MISC && code < BTN_JOYSTICK ? g.pointer : g.keyboard,
-                                  code, false);
-    touch_locked(false);
-    g.synthetic = 0;
-    g.zooming = false;
+        if (in->down[code]) set_key(in, code >= BTN_MISC && code < BTN_JOYSTICK ? g.pointer : g.keyboard,
+                                    code, false);
+    if (in->touching) touch_locked(false);
+    in->touching = false;
+    in->synthetic = 0;
+    in->zooming = false;
     pthread_mutex_unlock(&g.mu);
 }
 
