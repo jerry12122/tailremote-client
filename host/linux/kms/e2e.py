@@ -138,6 +138,77 @@ def test_input(page, devices):
         check(f"鍵盤 {'Ctrl+' if mods else ''}{code}", got == expect, str(got))
 
 
+def frames_advance(page):
+    frames = "document.getElementById('screen')?.getVideoPlaybackQuality().totalVideoFrames || 0"
+    first = page.js(frames)
+    return wait(lambda: page.js(frames) > first + 5, 30)
+
+
+OFFERS = """(async () => {
+  const id = (await (await fetch('/api/status')).json()).displays[0].id;
+  const made = [];
+  for (let i = 0; i < 8; i++) {
+    const pc = new RTCPeerConnection();
+    pc.addTransceiver('video', {direction: 'recvonly'});
+    pc.createDataChannel('input');
+    const offer = await pc.createOffer();
+    const r = await fetch('/api/offer', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sdp: offer.sdp, displayID: id, fps: 30, clientId: 'e2e-extra-000' + i})});
+    const body = await r.json();
+    made.push([r.status, body.code || '', body.sessionID || '']);
+    pc.close();
+  }
+  return JSON.stringify(made);
+})()"""
+
+
+def key(page, kind, code, name, vk):
+    page.call("Input.dispatchKeyEvent", type=kind, code=code, key=name, windowsVirtualKeyCode=vk)
+
+
+def test_viewers(page, devices):
+    """兩台裝置同時操作：互不踢掉、單邊斷線只放開自己的鍵、滿額拒絕新的。"""
+    keyboard = devices["TailRemote keyboard"]
+    browser = Page(json.load(urllib.request.urlopen("http://127.0.0.1:9222/json/version"))["webSocketDebuggerUrl"])
+    context = browser.call("Target.createBrowserContext")["browserContextId"]
+    target = browser.call("Target.createTarget", url="https://127.0.0.1:7444/", browserContextId=context,
+                          newWindow=True)["targetId"]
+    other = Page(f"ws://127.0.0.1:9222/devtools/page/{target}")
+    check("第二台裝置看到密碼頁", wait(lambda: other.js("!!document.querySelector('input[name=p]')")))
+    other.js(f"const f = document.forms[0]; f.p.value = '{PASSWORD}'; f.requestSubmit()")
+    check("第二台裝置收到影像", wait(lambda: other.js("document.getElementById('screen')?.videoWidth"), 30)
+          and frames_advance(other))
+    check("第一台沒有被踢掉", frames_advance(page) and page.js("document.getElementById('connection').hidden"))
+    for name, viewer in (("第一台", page), ("第二台", other)):
+        check(f"{name}顯示另有裝置在操作",
+              wait(lambda: viewer.js("!document.getElementById('viewers').hidden"), 10),
+              viewer.js("document.getElementById('viewers').textContent.trim()"))
+    page.screenshot("viewers.png")
+
+    events(keyboard, 0.5)
+    for viewer in (page, other):
+        key(viewer, "rawKeyDown", "ShiftLeft", "Shift", 16)
+    key(other, "rawKeyDown", "KeyQ", "q", 81)
+    got = [e[1:] for e in events(keyboard) if e[0] == EV_KEY]
+    check("兩台按住的鍵", got == [(42, 1), (16, 1)], str(got))
+    browser.call("Target.closeTarget", targetId=target)
+    got = [e[1:] for e in events(keyboard, 8) if e[0] == EV_KEY]
+    check("第二台斷線只放開它獨佔的鍵", got == [(16, 0)], str(got))
+    key(page, "keyUp", "ShiftLeft", "Shift", 16)
+    got = [e[1:] for e in events(keyboard) if e[0] == EV_KEY]
+    check("第一台自己放開 Shift", got == [(42, 0)], str(got))
+    check("第二台斷線後第一台照常", frames_advance(page))
+    check("人數提示消失", wait(lambda: page.js("document.getElementById('viewers').hidden"), 15))
+
+    made = json.loads(page.js(OFFERS))
+    statuses = [(code, why) for code, why, _ in made]
+    check("滿 8 條後拒絕新的", statuses == [(200, "")] * 7 + [(429, "session-limit")], str(statuses))
+    check("滿額時原本的連線不受影響", frames_advance(page))
+    for _, _, session in made:
+        if session:
+            status(page, f"/api/sessions/{session}", "DELETE")
+
+
 def status(page, path, method="GET"):
     return page.js(f"fetch('{path}', {{method: '{method}'}}).then(r => r.status)")
 
@@ -278,6 +349,7 @@ def main():
         check("uinput 裝置已建立", bool(devices), str(list(devices or {})))
         if devices and width:
             test_input(page, devices)
+            test_viewers(page, devices)
         test_squatter(page, procs[0], procs)
         with open(f"{OUT}/console.log", "w") as f:
             f.write("\n".join(page.console))
