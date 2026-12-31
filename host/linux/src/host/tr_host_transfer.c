@@ -207,15 +207,15 @@ void tr_host_handle_clipboard(tr_host_t *host, tailhttp_conn_t *conn, const tail
                 memset(&probed, 0, sizeof(probed));
                 bool have_probe = (tr_drop_target_probe(nx, ny, disp[0] ? disp : NULL, &probed) == 0);
                 if (have_probe && probed.kind == TR_DROP_KIND_DEFAULT) {
-                    int moved = tr_transfer_move_staged_to_downloads(host->transfer, paths, valid);
+                    int moved = tr_transfer_move_staged_to_home(host->transfer, paths, valid);
                     free(uris);
                     free(paths);
                     tr_json_free(body);
                     if (moved != (int)valid) {
-                        tailhttp_send_error(conn, 500, "Could not save files to Downloads.", NULL, false);
+                        tailhttp_send_error(conn, 500, "Could not save files to the home folder.", NULL, false);
                         return;
                     }
-                    const char *fb_json = "{\"pasted\":false,\"savedToDownloads\":true}";
+                    const char *fb_json = "{\"pasted\":false,\"savedToHome\":true}";
                     tailhttp_send_json(conn, 200, fb_json, strlen(fb_json), NULL);
                     return;
                 }
@@ -309,6 +309,7 @@ void tr_host_handle_upload(tr_host_t *host, tailhttp_conn_t *conn, const tailhtt
     const char *dest = "downloads";
     if (dest_hdr) {
         if (strcasecmp(dest_hdr, "desktop") == 0) dest = "desktop";
+        else if (strcasecmp(dest_hdr, "home") == 0) dest = "home";
         else if (strcasecmp(dest_hdr, "clipboard") == 0) dest = "clipboard";
         else if (strcasecmp(dest_hdr, "folder") == 0) dest = "folder";
     }

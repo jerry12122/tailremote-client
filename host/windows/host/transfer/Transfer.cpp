@@ -251,10 +251,17 @@ bool createExclusiveFile(const std::wstring& dir, const std::wstring& filename,
         if (err) *err = "Could not create destination file";
         return false;
     };
+    // A folder of the same name answers "access denied"; it takes the name just as a file does.
+    auto taken = [](const std::wstring& path) {
+        const DWORD error = GetLastError();
+        if (error == ERROR_FILE_EXISTS) return true;
+        const DWORD attrs = GetFileAttributesW(path.c_str());
+        return error == ERROR_ACCESS_DENIED && attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
+    };
     auto candidate = fs::join(dir, filename);
     HANDLE h = tryCreate(candidate);
     if (h != INVALID_HANDLE_VALUE) { out = {h, std::move(candidate)}; return true; }
-    if (GetLastError() != ERROR_FILE_EXISTS) return fail();
+    if (!taken(candidate)) return fail();
 
     auto stem = fs::stem(candidate);
     auto ext = fs::extension(candidate);
@@ -262,7 +269,7 @@ bool createExclusiveFile(const std::wstring& dir, const std::wstring& filename,
         auto next = fs::join(dir, stem + L" (" + std::to_wstring(i) + L")" + ext);
         h = tryCreate(next);
         if (h != INVALID_HANDLE_VALUE) { out = {h, std::move(next)}; return true; }
-        if (GetLastError() != ERROR_FILE_EXISTS) return fail();
+        if (!taken(next)) return fail();
     }
     auto fallback = fs::join(dir, i18n::toWide(randomToken()) + L"-" + filename);
     h = tryCreate(fallback);
@@ -562,6 +569,11 @@ bool Transfer::createUploadEntry(bool isDirectory, const std::string& rawFilenam
     std::wstring baseDir;
     if (destination == "folder") {
         // Validation runs after SessionUserImpersonation below.
+    } else if (destination == "home") {
+        if (!knownFolder(FOLDERID_Profile, baseDir, err)) {
+            if (httpStatus) *httpStatus = 500;
+            return false;
+        }
     } else if (destination == "desktop") {
         if (!knownFolder(FOLDERID_Desktop, baseDir, err)) {
             if (httpStatus) *httpStatus = 500;

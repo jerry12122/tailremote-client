@@ -487,7 +487,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         for (auto& c : entryType) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         std::string destination = r.get_header_value("X-Destination");
         for (auto& c : destination) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (destination != "desktop" && destination != "clipboard" && destination != "folder") destination = "downloads";
+        if (destination != "home" && destination != "desktop" && destination != "clipboard" && destination != "folder") destination = "downloads";
         std::string destinationPath = r.get_header_value("X-Destination-Path");
         Transfer::UploadFile upload;
         std::string uploadErr;

@@ -379,14 +379,14 @@ static bool copy_and_publish_unique_dir(const char *src_dir, const char *dst_par
     return false;
 }
 
-int tr_transfer_move_staged_to_downloads(tr_transfer_t *t, const char *const *rel_paths, size_t count) {
+int tr_transfer_move_staged_to_home(tr_transfer_t *t, const char *const *rel_paths, size_t count) {
     if (!t || !rel_paths || count == 0) return 0;
     char root_real[PATH_MAX];
     if (!realpath(t->clipboard_dir, root_real)) return 0;
     size_t root_len = strlen(root_real);
 
-    char dl_dir[PATH_MAX];
-    tr_transfer_resolve_user_dir("XDG_DOWNLOAD_DIR", "Downloads", dl_dir, sizeof(dl_dir));
+    char home_dir[PATH_MAX];
+    if (!tr_transfer_home_dir(home_dir, sizeof(home_dir))) return 0;
 
     int moved = 0;
     for (size_t i = 0; i < count; ++i) {
@@ -402,16 +402,16 @@ int tr_transfer_move_staged_to_downloads(tr_transfer_t *t, const char *const *re
         const char *leaf = (slash && slash[1]) ? (slash + 1) : "file";
         char out_path[PATH_MAX];
         char out_leaf[256];
-        if (tr_transfer_publish_file(resolved, dl_dir, leaf, out_path, sizeof(out_path),
+        if (tr_transfer_publish_file(resolved, home_dir, leaf, out_path, sizeof(out_path),
                                      out_leaf, sizeof(out_leaf))) {
             moved++;
         } else if (errno == EXDEV) {
             struct stat st;
             if (lstat(resolved, &st) == 0 && S_ISDIR(st.st_mode)) {
-                if (copy_and_publish_unique_dir(resolved, dl_dir, leaf)) {
+                if (copy_and_publish_unique_dir(resolved, home_dir, leaf)) {
                     moved++;
                 }
-            } else if (copy_and_publish_unique_file(resolved, dl_dir, leaf, out_path,
+            } else if (copy_and_publish_unique_file(resolved, home_dir, leaf, out_path,
                                                     sizeof(out_path), out_leaf, sizeof(out_leaf))) {
                 moved++;
             }

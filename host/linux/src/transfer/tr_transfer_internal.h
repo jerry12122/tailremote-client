@@ -42,9 +42,13 @@ struct tr_transfer {
     size_t download_next;
     pthread_mutex_t mu;
     probed_folder_t probed[TR_MAX_PROBED_FOLDERS];
+    /* ponytail: ring of the last 256 top folders dropped into home; an evicted one gets a second sibling. */
+    struct { char key[336], name[280]; } tops[256];
+    size_t top_next;
     char clipboard_dir[PATH_MAX];
 };
 
+bool tr_transfer_home_dir(char *out, size_t cap);
 void tr_transfer_resolve_user_dir(const char *env_override, const char *subdir, char *out, size_t cap);
 int tr_transfer_open_temp(const char *dir, char *out_temp_path, size_t out_cap);
 bool tr_transfer_publish_file(const char *temp_path, const char *dir, const char *leaf,

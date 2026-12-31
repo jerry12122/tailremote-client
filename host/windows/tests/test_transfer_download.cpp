@@ -195,6 +195,20 @@ void testUploadFilenameStripsBidiControlsAndPreservesUnicode() {
         closeUpload(up);
     }
 
+    // Something of the same name already there is never overwritten, be it a file or a folder.
+    {
+        tv::Transfer::UploadFile up{};
+        std::string err;
+        int status = 0;
+        CHECK(transfer.createUploadDirectory("Documents", "home", up, &err, "", "", &status));
+        CHECK(transfer.createUploadFile("Documents", "home", up, &err, "", "", &status));
+        CHECK(up.relativePath == "Documents (1)");
+        closeUpload(up);
+        CHECK(transfer.createUploadFile("Documents (1)", "home", up, &err, "", "", &status));
+        CHECK(up.relativePath == "Documents (1) (1)");
+        closeUpload(up);
+    }
+
     tv::fs::removeAll(dir);
 }
 

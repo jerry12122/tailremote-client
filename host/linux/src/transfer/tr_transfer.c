@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,6 +116,45 @@ void tr_transfer_resolve_user_dir(const char *env_override, const char *subdir, 
     mkdir(out, 0700);
 }
 
+bool tr_transfer_home_dir(char *out, size_t cap) {
+    const char *home = getenv("HOME");
+    if (!home || home[0] != '/') {
+        const struct passwd *pw = getpwuid(getuid());
+        home = pw ? pw->pw_dir : NULL;
+    }
+    if (!home || home[0] != '/') return false;
+    return (size_t)snprintf(out, cap, "%s", home) < cap;
+}
+
+/* A folder dropped into home never merges into one that is already there: it gets its own
+ * "name (2)", and every entry of the same transfer lands in that one. */
+static const char *reserve_top(tr_transfer_t *t, const char *root, const char *tid, const char *top) {
+    char key[336];
+    if ((size_t)snprintf(key, sizeof(key), "%s/%s", tid, top) >= sizeof(key)) return NULL;
+    const size_t slots = sizeof(t->tops) / sizeof(t->tops[0]);
+    const char *name = NULL;
+    pthread_mutex_lock(&t->mu);
+    for (size_t i = 0; i < slots && !name; ++i) {
+        if (strcmp(t->tops[i].key, key) == 0) name = t->tops[i].name;
+    }
+    for (int n = 1; n <= 1000 && !name; ++n) {
+        char candidate[280], full[PATH_MAX];
+        if (n == 1) snprintf(candidate, sizeof(candidate), "%s", top);
+        else snprintf(candidate, sizeof(candidate), "%s (%d)", top, n);
+        if ((size_t)snprintf(full, sizeof(full), "%s/%s", root, candidate) >= sizeof(full)) break;
+        if (mkdir(full, 0755) == 0) {
+            size_t slot = t->top_next++ % slots;
+            snprintf(t->tops[slot].key, sizeof(t->tops[slot].key), "%s", key);
+            snprintf(t->tops[slot].name, sizeof(t->tops[slot].name), "%s", candidate);
+            name = t->tops[slot].name;
+        } else if (errno != EEXIST) {
+            break;
+        }
+    }
+    pthread_mutex_unlock(&t->mu);
+    return name;
+}
+
 static size_t bidi_utf8_len(const unsigned char *p) {
     if (p[0] == 0xD8 && p[1] == 0x9C) return 2;
     if (p[0] == 0xE2 && p[1] == 0x80 &&
@@ -198,7 +238,11 @@ static bool sanitize_transfer_id(const char *raw, char *out, size_t cap) {
 static bool ensure_safe_subdirs(const char *root_dir, const char *raw_rel_path,
                                 bool include_last_as_dir,
                                 char *out_dir, size_t out_dir_cap,
-                                char *out_leaf, size_t out_leaf_cap) {
+                                char *out_leaf, size_t out_leaf_cap,
+                                char *out_rel, size_t out_rel_cap,
+                                tr_transfer_t *reserve, const char *tid) {
+    size_t rel_len = 0;
+    out_rel[0] = '\0';
     snprintf(out_dir, out_dir_cap, "%s", root_dir);
     if (out_leaf && out_leaf_cap > 0) out_leaf[0] = '\0';
     if (!raw_rel_path || !raw_rel_path[0]) return true;
@@ -231,9 +275,19 @@ static bool ensure_safe_subdirs(const char *root_dir, const char *raw_rel_path,
         sanitize_leaf(segs[seg_count - 1], out_leaf, out_leaf_cap);
     }
 
+    const char *top = NULL;
+    if (reserve && dir_count > 0) {
+        top = reserve_top(reserve, root_dir, tid, segs[0]);
+        if (!top) return false;
+    }
+
     for (size_t i = 0; i < dir_count; ++i) {
+        const char *seg = (i == 0 && top) ? top : segs[i];
+        int added = snprintf(out_rel + rel_len, out_rel_cap - rel_len, "%s%s", i ? "/" : "", seg);
+        if (added < 0 || (size_t)added >= out_rel_cap - rel_len) return false;
+        rel_len += (size_t)added;
         char next[PATH_MAX];
-        int n = snprintf(next, sizeof(next), "%s/%s", out_dir, segs[i]);
+        int n = snprintf(next, sizeof(next), "%s/%s", out_dir, seg);
         if (n <= 0 || (size_t)n >= sizeof(next)) return false;
 
         struct stat st;
@@ -506,9 +560,18 @@ int tr_transfer_begin_upload(tr_transfer_t *t,
         } else {
             snprintf(root_dir, sizeof(root_dir), "%s", t->clipboard_dir);
         }
+    } else if (strcmp(dest, "home") == 0) {
+        if (!tr_transfer_home_dir(root_dir, sizeof(root_dir))) {
+            if (err_out) snprintf(err_out, err_cap, "Could not resolve the home folder.");
+            return -1;
+        }
     } else {
         tr_transfer_resolve_user_dir("XDG_DOWNLOAD_DIR", "Downloads", root_dir, sizeof(root_dir));
     }
+    /* Only home keeps folders apart; the other destinations merge as upstream does. */
+    bool have_reserve = strcmp(dest, "home") == 0 && sanitize_transfer_id(transfer_id, tid_clean, sizeof(tid_clean));
+    tr_transfer_t *reserve = have_reserve ? t : NULL;
+    const char *reserve_tid = have_reserve ? tid_clean : NULL;
 
     char leaf[256];
     sanitize_leaf(raw_filename, leaf, sizeof(leaf));
@@ -517,7 +580,8 @@ int tr_transfer_begin_upload(tr_transfer_t *t,
     char rel_leaf[256] = {0};
     if (is_dir) {
         const char *rel = (raw_rel_path && raw_rel_path[0]) ? raw_rel_path : leaf;
-        if (!ensure_safe_subdirs(root_dir, rel, true, target_dir, sizeof(target_dir), NULL, 0)) {
+        if (!ensure_safe_subdirs(root_dir, rel, true, target_dir, sizeof(target_dir), NULL, 0,
+                                  out->rel_dir, sizeof(out->rel_dir), reserve, reserve_tid)) {
             tr_transfer_release_folder_lease(t, out->lease_key);
             out->lease_key[0] = '\0';
             if (http_status) *http_status = 400;
@@ -526,17 +590,18 @@ int tr_transfer_begin_upload(tr_transfer_t *t,
         }
         snprintf(out->full_path, sizeof(out->full_path), "%s", target_dir);
         snprintf(out->leaf_name, sizeof(out->leaf_name), "%s", leaf);
-        if (tid_clean[0]) {
-            snprintf(out->rel_path, sizeof(out->rel_path), "%s/%s", tid_clean, rel);
+        if (tid_clean[0] && !have_reserve) {
+            snprintf(out->rel_path, sizeof(out->rel_path), "%s/%s", tid_clean, out->rel_dir);
         } else {
-            snprintf(out->rel_path, sizeof(out->rel_path), "%s", rel);
+            snprintf(out->rel_path, sizeof(out->rel_path), "%s", out->rel_dir);
         }
         return 0;
     }
 
     if (!ensure_safe_subdirs(root_dir, raw_rel_path, false,
                              target_dir, sizeof(target_dir),
-                             rel_leaf, sizeof(rel_leaf))) {
+                             rel_leaf, sizeof(rel_leaf),
+                             out->rel_dir, sizeof(out->rel_dir), reserve, reserve_tid)) {
         tr_transfer_release_folder_lease(t, out->lease_key);
         out->lease_key[0] = '\0';
         if (http_status) *http_status = 400;
@@ -556,7 +621,7 @@ int tr_transfer_begin_upload(tr_transfer_t *t,
     out->fd = fd;
     snprintf(out->target_dir, sizeof(out->target_dir), "%s", target_dir);
     snprintf(out->requested_leaf, sizeof(out->requested_leaf), "%s", final_leaf_req);
-    snprintf(out->tid_clean, sizeof(out->tid_clean), "%s", tid_clean);
+    snprintf(out->tid_clean, sizeof(out->tid_clean), "%s", have_reserve ? "" : tid_clean);
     return 0;
 }
 
@@ -592,11 +657,9 @@ int tr_transfer_finish_upload(tr_transfer_t *t, tr_upload_handle_t *h) {
             unlink(h->temp_path);
             rc = -1;
         } else {
-            if (h->tid_clean[0]) {
-                snprintf(h->rel_path, sizeof(h->rel_path), "%s/%s", h->tid_clean, h->leaf_name);
-            } else {
-                snprintf(h->rel_path, sizeof(h->rel_path), "%s", h->leaf_name);
-            }
+            snprintf(h->rel_path, sizeof(h->rel_path), "%s%s%s%s%s",
+                     h->tid_clean, h->tid_clean[0] ? "/" : "",
+                     h->rel_dir, h->rel_dir[0] ? "/" : "", h->leaf_name);
         }
         h->temp_path[0] = '\0';
     }

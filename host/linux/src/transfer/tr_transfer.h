@@ -18,7 +18,8 @@ typedef struct {
     char tid_clean[64];         /* Sanitized clipboard transfer ID, if any */
     char full_path[1024];       /* Absolute path on disk */
     char leaf_name[256];        /* Final sanitized filename */
-    char rel_path[512];         /* Relative path for clipboard/response */
+    char rel_dir[1024];         /* Decoded folders between the destination root and the leaf */
+    char rel_path[1536];        /* Relative path for clipboard/response */
     char lease_key[1024];       /* Non-empty when holding a probedFolders lease */
 } tr_upload_handle_t;
 
@@ -66,7 +67,7 @@ int tr_transfer_build_uri_list(tr_transfer_t *t, const char *const *rel_paths, s
                                char *err_out, size_t err_cap);
 
 /* Move staged clipboard/drop files into ~/Downloads as a lossless fallback. Returns count moved. */
-int tr_transfer_move_staged_to_downloads(tr_transfer_t *t, const char *const *rel_paths, size_t count);
+int tr_transfer_move_staged_to_home(tr_transfer_t *t, const char *const *rel_paths, size_t count);
 
 typedef bool (*tr_clipboard_event_cb)(void *ctx, const uint8_t *frame, size_t len, uint64_t revision);
 void tr_transfer_monitor_clipboard(tr_transfer_t *t, tr_clipboard_event_cb cb, void *ctx);
