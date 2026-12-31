@@ -1,6 +1,8 @@
 #requires -Version 7
 # 本機打包到 dist/release-<版本>/。需要 VS 2022 C++、CMake、tauri-cli、Docker、Git for Windows。
 # 版本取自 src-tauri/tauri.conf.json；不改版本、不發布。
+# 有 TAURI_SIGNING_PRIVATE_KEY（或 _PATH）和 TAURI_SIGNING_PRIVATE_KEY_PASSWORD 時，
+# 另外產出安裝檔簽章和 latest.json（一鍵更新用）。
 [CmdletBinding()]
 param(
     [string]$OutDir,
@@ -20,6 +22,11 @@ $out = New-Item -ItemType Directory "$stage/out"
 # 用 status 不用 diff：只差 CRLF 的假改動，diff 不會列出檔名。
 function Get-TauriModified { @(git -C $root status --porcelain -- src-tauri) -match '^ M ' -replace '^ M ' }
 $dirtyBefore = @(Get-TauriModified)
+# minisign 的公鑰和簽章：base64 包著兩行以上文字，第二行解開後第 3 到 10 個位元組是金鑰編號
+function Get-KeyId($Text) {
+    $line = ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Text)) -split "`n")[1]
+    [Convert]::ToHexString([byte[]][Convert]::FromBase64String($line.Trim())[2..9])
+}
 $oldEnv = @{ PATH = $env:PATH; RUSTUP_TOOLCHAIN = $env:RUSTUP_TOOLCHAIN; TRC_ENGINE_BUILD = $env:TRC_ENGINE_BUILD }
 Push-Location $root
 try {
@@ -53,6 +60,27 @@ try {
     # Windows 沒有執行位元，用 GNU tar 的 --mode 補上。
     $env:PATH = "$git/usr/bin;$env:PATH"
     & "$git/usr/bin/tar.exe" --force-local --mode=755 -C "$stage/tar" -czf "$out/$name-linux.tar.gz" $name
+
+    # 一鍵更新：簽安裝檔並寫 latest.json。私鑰和密碼由 cargo tauri signer 自己從環境變數讀。
+    if (($env:TAURI_SIGNING_PRIVATE_KEY -or $env:TAURI_SIGNING_PRIVATE_KEY_PATH) -and $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
+        $setup = "TailRemoteClient-$version-windows-x64-setup.exe"
+        cargo tauri signer sign "$out/$setup" | Out-Null
+        $signature = (Get-Content "$out/$setup.sig" -Raw).Trim()
+        $pubkey = (Get-Content "$root/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).plugins.updater.pubkey
+        if (!$pubkey) { Write-Warning 'tauri.conf.json 沒填公鑰：這次打包的客戶端不會一鍵更新，只會打開下載頁。' }
+        elseif ((Get-KeyId $pubkey) -ne (Get-KeyId $signature)) { throw '簽章用的私鑰和 tauri.conf.json 的公鑰不是一對' }
+        $latest = [ordered]@{
+            version   = $version
+            pub_date  = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = @{ 'windows-x86_64' = @{
+                signature = $signature
+                url       = "https://github.com/jerry12122/tailremote-client/releases/download/v$version/$setup"
+            } }
+        }
+        [IO.File]::WriteAllText("$out/latest.json", ($latest | ConvertTo-Json -Depth 4) + "`n")
+    } else {
+        Write-Warning '沒有簽章金鑰和密碼的環境變數：不產出簽章和 latest.json，這一版不能用一鍵更新發布。'
+    }
 
     $sums = Get-ChildItem $out | Sort-Object Name | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower()) *$($_.Name)" }
     [IO.File]::WriteAllText("$out/SHA256SUMS", ($sums -join "`n") + "`n")
