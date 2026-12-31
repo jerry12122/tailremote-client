@@ -102,7 +102,10 @@ pub fn show(app: &AppHandle, host: Option<String>) -> tauri::Result<()> {
 
 /// 用系統的對話框挑檔案，選好就開始送。取消就什麼都不做。
 pub async fn pick(app: &AppHandle, window: &Window, id: &str, to: Destination, folder: bool) -> Result<(), String> {
-    let dialog = rfd::AsyncFileDialog::new().set_parent(window);
+    let mut dialog = rfd::AsyncFileDialog::new().set_parent(window);
+    if let Some(home) = std::env::home_dir() {
+        dialog = dialog.set_directory(home);
+    }
     let picked = if folder {
         dialog.set_title("選擇要傳送的資料夾").pick_folders().await
     } else {
