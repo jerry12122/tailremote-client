@@ -7,7 +7,7 @@
 <p align="center"><b>集中管理多台 TailRemote 主機的桌面控制端。多分頁與獨立視窗自由切換、原生系統快捷鍵攔截、內建檔案傳輸與指令列。</b></p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v0.9.1-1E6EF4">
+  <img alt="版本" src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v0.9.2-1E6EF4">
   <img alt="平台" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS-6E7781">
   <a href="https://github.com/jerry12122/tailremote-client/actions/workflows/build.yml"><img alt="Build" src="https://github.com/jerry12122/tailremote-client/actions/workflows/build.yml/badge.svg"></a>
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white">
@@ -35,7 +35,7 @@ TailRemote Client 是一個以 **Tauri v2（Rust）＋ 系統原生 WebView** �
 會自動記住登入狀態、存取碼（系統鑰匙圈）與每台主機的視窗位置，並將 `Win`、`Alt+Tab`、`Cmd+Tab` 等系統級快捷鍵精準送到遠端主機，不再誤觸本機。
 
 > [!NOTE]
-> **目前狀態（v0.9.1）**：Rust 測試與 Linux 受控端的端到端測試通過；被控服務、開機啟動、RK3588 畫面和 macOS 版**尚未在實機驗收**。
+> **目前狀態（v0.9.2）**：Rust 測試與 Linux 受控端的端到端測試通過；被控服務、開機啟動、RK3588 畫面和 macOS 版**尚未在實機驗收**。
 
 ## ✨ 特性
 
