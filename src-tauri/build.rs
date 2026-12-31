@@ -44,6 +44,8 @@ fn main() {
         "machine_apply",
         "machine_disconnect",
         "password_answer",
+        "check_update",
+        "open_releases",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("tauri build");
     embed_loader();

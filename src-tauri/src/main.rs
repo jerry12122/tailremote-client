@@ -98,6 +98,8 @@ fn main() {
             commands::reveal_transfer,
             commands::open_accessibility_settings,
             password::password_answer,
+            commands::check_update,
+            commands::open_releases,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

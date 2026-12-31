@@ -180,7 +180,65 @@ function network(direct: Direct) {
 
 const heading = (text: string) => el('h1', {}, text);
 
-function renderSettings(s: Status) {
+// 軟體更新。節點只建一次、就地改內容，重畫頁面時焦點和查到的結果都不會掉
+const AUTO = 'update.auto';
+const current = el('span', {});
+const result = el('span', { className: 'hint' });
+const found = el('span', {});
+const failed = el('p', { className: 'error', hidden: true, attrs: { role: 'alert' } });
+const checkButton = button('檢查更新', () => void checkUpdate(true));
+const foundRow = el('div', { className: 'item', hidden: true }, found, button('打開下載頁', () => invoke('open_releases').catch((e) => showFailure(String(e))), 'main'));
+let checking = false;
+
+function showFailure(text: string) {
+  failed.textContent = text;
+  failed.hidden = !text;
+}
+
+/** 啟動時的檢查失敗就安靜略過，自己按的才顯示原因 */
+async function checkUpdate(manual: boolean) {
+  if (checking) return;
+  checking = true;
+  checkButton.disabled = true;
+  if (manual) {
+    showFailure('');
+    result.textContent = '檢查中…';
+  }
+  try {
+    const latest = await invoke<string | null>('check_update');
+    found.textContent = latest ? `有新版 ${latest}` : '';
+    foundRow.hidden = !latest;
+    result.textContent = latest ? '' : '沒有更新的版本';
+  } catch (e) {
+    if (manual) {
+      result.textContent = '';
+      showFailure(`無法檢查更新：${e}`);
+    }
+  } finally {
+    checking = false;
+    checkButton.disabled = false;
+  }
+}
+
+export const setVersion = (version: string) => (current.textContent = `目前版本 ${version}`);
+export function checkUpdateOnStart() {
+  if (localStorage.getItem(AUTO) !== 'off') void checkUpdate(false);
+}
+
+const updates = section(
+  '軟體更新',
+  [
+    el('div', { className: 'item' }, el('span', {}, current, result), checkButton),
+    foundRow,
+    toggle('啟動時自動檢查', '', localStorage.getItem(AUTO) !== 'off', (on) => localStorage.setItem(AUTO, on ? 'on' : 'off')),
+  ],
+  '向 GitHub 查詢最新版本，不會自動下載或安裝。',
+  failed,
+);
+
+const renderSettings = (s: Status) => [...hostSettings(s), updates];
+
+function hostSettings(s: Status) {
   if (!s.installed) return [heading('設定'), section('', [row('這個版本沒有附被控元件', '請用 Windows 安裝版。')])];
   if (!s.enabled) return [heading('設定'), section('', [row('尚未允許被控', '到「本機」頁設定密碼並開啟後，才能調整。')])];
   // 主開關放最上面；取消確認時重畫，開關才會回到開的狀態

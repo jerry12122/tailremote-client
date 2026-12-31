@@ -18,7 +18,7 @@ async function open(scheme = 'light', extra = [], size = { width: 1000, height: 
   await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, ...extra]);
   await p.evaluateOnNewDocument(() => {
     const base = { ownWindow: false, capture: true, allowInvalidCert: false, hasCredential: false };
-    window.snap = { platform: 'windows', captureReady: true, tailnet: { state: 'ok' }, hosts: [
+    window.snap = { platform: 'windows', version: '0.9.0', captureReady: true, tailnet: { state: 'ok' }, hosts: [
       { ...base, id: 'url:http://192.168.1.20:8080', name: '客廳電腦', originalName: '客廳電腦', url: 'http://192.168.1.20:8080/', detail: 'http://192.168.1.20:8080', manual: true, hasCredential: true, health: 'online' },
       { ...base, id: 'ts:a', name: 'office-pc', originalName: 'office-pc', url: 'https://office-pc.tail1234.ts.net:7443/', detail: 'office-pc.tail1234.ts.net · 100.64.0.2 · windows', manual: false, health: 'offline' },
       { ...base, id: 'ts:b', name: '<img src=x onerror=alert(1)>', originalName: '<img src=x onerror=alert(1)>', url: 'https://b.ts.net:7443/', detail: 'b.ts.net · 100.64.0.5 · linux', manual: false, health: 'online' },
@@ -36,6 +36,8 @@ async function open(scheme = 'light', extra = [], size = { width: 1000, height: 
       if (cmd === 'snapshot') { if (window.hang) await new Promise(() => {}); return window.snap; }
       if (cmd === 'tabs') return window.layout; if (cmd === 'transfer_summary') return { running: 0, failed: 0, sent: 0, total: 0 }; if (cmd === 'transfers') return window.queue ?? [];
       if (cmd === 'set_inset') { window.inset = args; return null; } if (cmd === 'cover') { (window.covers ??= []).push(args.on); return null; }
+      if (cmd === 'machine_status') return { installed: false, enabled: false };
+      if (cmd === 'check_update') { window.checks = (window.checks ?? 0) + 1; const r = localStorage.getItem('test.update'); if (r === 'offline') throw '連不上 GitHub，請確認網路'; return r; }
       window.calls.push([cmd, args]);
       if (window.slow) await new Promise(r => setTimeout(r, window.slow));
       if (cmd === 'add_host') { if (args.address === 'bad') throw '看不懂這個位址'; window.snap = { ...window.snap, hosts: [...window.snap.hosts, { ...base, id: 'url:new', name: args.name || args.address, originalName: args.name || args.address, url: 'https://new:7443/', detail: 'https://new:7443', manual: true, health: 'checking' }] }; window.fire('state', window.snap); }
@@ -229,5 +231,27 @@ ok('連線畫面顯示名稱', (await text(s, '#title')) === '正在連線到「
 await s.evaluate(() => connectFailed('offline', true)); await s.screenshot({ path: `${out}/connect-offline.png` }); ok('連不上的說明和重試', (await text(s, '#title')).startsWith('連不上') && await active(s) === 'retry');
 await s.evaluate(() => connectFailed('cert', true)); await s.screenshot({ path: `${out}/connect-cert.png` });
 await Promise.all([s.waitForNavigation(), s.click('#retry')]); ok('再試一次會重新載入', (await text(s, '#title')).startsWith('正在連線')); await s.close();
+// 軟體更新
+for (const scheme of ['light', 'dark']) {
+  const u = await open(scheme); await go(u);
+  const reload = async () => { await u.reload(); await u.waitForSelector('[data-id]'); await wait(80); await u.click('#settings'); await wait(80); };
+  const shown = (s) => u.$eval('#machine-content', (e, s) => e.innerText.includes(s), s);
+  const press = async (label) => { for (const b of await u.$$('#machine-content button')) if (await b.evaluate((e, l) => e.textContent === l, label)) return void (await b.click()); throw new Error('找不到按鈕 ' + label); };
+  await u.evaluate(() => localStorage.clear()); await reload();
+  ok('預設啟動時自動檢查一次', await u.evaluate(() => window.checks) === 1);
+  ok('顯示目前版本與無新版', await shown('目前版本 0.9.0') && await shown('沒有更新的版本') && !(await shown('打開下載頁')));
+  await u.screenshot({ path: `${out}/update-none-${scheme}.png` });
+  await u.evaluate(() => localStorage.setItem('test.update', '0.10.0'));
+  await press('檢查更新'); await wait(60); ok('顯示有新版', await shown('有新版 0.10.0'));
+  await u.screenshot({ path: `${out}/update-new-${scheme}.png` });
+  await calls(u); await press('打開下載頁'); await wait(40); ok('開下載頁不帶網址', JSON.stringify(await calls(u)) === '[["open_releases",{}]]');
+  await u.evaluate(() => localStorage.setItem('test.update', 'offline'));
+  await press('檢查更新'); await wait(60); ok('手動檢查失敗顯示原因', await shown('無法檢查更新：連不上 GitHub'));
+  await u.screenshot({ path: `${out}/update-offline-${scheme}.png` });
+  await reload(); ok('啟動時檢查失敗不顯示錯誤', !(await shown('無法檢查更新')) && await shown('目前版本'));
+  await u.click('#machine-content [role=switch]'); await u.evaluate(() => localStorage.removeItem('test.update')); await reload();
+  ok('關掉開關後啟動不檢查', await u.evaluate(() => window.checks) === undefined && !(await u.$eval('#machine-content [role=switch]', e => e.checked)));
+  await u.evaluate(() => localStorage.clear()); await u.close();
+}
 ok('沒有錯誤 ' + errs.join('|'), !errs.length);
 await b.close(); srv.close(); console.log(failed ? `${failed} 項失敗` : '全部通過'); process.exit(failed ? 1 : 0);

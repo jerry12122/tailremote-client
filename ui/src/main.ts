@@ -4,7 +4,7 @@ import { addHost, afterDialog, alertMessage, confirmRemove, dialogOpen, editHost
 import { $, attempt, button, el, icon } from './dom';
 import { mac, onFiles } from './drop';
 import * as list from './list';
-import { showMachine } from './machine';
+import { checkUpdateOnStart, setVersion, showMachine } from './machine';
 import * as shell from './shell';
 import { Tools } from './tools';
 import type { Health, Host, Layout, Snapshot, Summary } from './types';
@@ -82,6 +82,7 @@ function renderFooter() {
 
 function apply(s: Snapshot) {
   snap = s;
+  setVersion(s.version);
   const added = list.setHosts(s.hosts);
   list.setOpen(openIds);
   if (revealNew && added.length) {
@@ -342,4 +343,5 @@ void Promise.all([
     applyLayout(await invoke<Layout>('tabs'));
     shell.setSummary(await invoke<Summary>('transfer_summary'));
     draw();
+    checkUpdateOnStart();
   });

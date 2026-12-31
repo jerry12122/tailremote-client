@@ -282,3 +282,19 @@ pub fn open_accessibility_settings(view: Webview) -> Result<()> {
         .map_err(|e| e.to_string())?;
     Ok(())
 }
+
+/// 回傳新版的版本號，沒有就是 null。
+#[tauri::command]
+pub async fn check_update(view: Webview) -> Result<Option<String>> {
+    hub_only(&view)?;
+    trc_net::update::check(env!("CARGO_PKG_VERSION")).await
+}
+
+/// 用系統瀏覽器開下載頁。網址固定，畫面不能指定。
+#[tauri::command]
+pub fn open_releases(view: Webview) -> Result<()> {
+    hub_only(&view)?;
+    let opener = if cfg!(windows) { "explorer.exe" } else if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
+    std::process::Command::new(opener).arg(trc_net::update::RELEASES).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}

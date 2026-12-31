@@ -53,6 +53,7 @@ pub struct Snapshot {
     platform: &'static str,
     /// macOS 還沒給「輔助使用」權限時是 false
     capture_ready: bool,
+    version: &'static str,
 }
 
 impl AppState {
@@ -123,6 +124,7 @@ impl AppState {
                 .collect(),
             platform: std::env::consts::OS,
             capture_ready: crate::capture::ready(),
+            version: env!("CARGO_PKG_VERSION"),
         }
     }
 }

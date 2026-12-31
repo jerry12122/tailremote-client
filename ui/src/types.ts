@@ -54,4 +54,5 @@ export interface Snapshot {
   hosts: Host[];
   platform: string;
   captureReady: boolean;
+  version: string;
 }
