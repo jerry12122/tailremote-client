@@ -185,7 +185,12 @@ Linux 可以只裝受控端（下載檔在 [Releases](https://github.com/jerry12
 
 ## 🔄 如何更新
 
-「設定」頁會顯示目前版本，可按「檢查更新」；啟動時也會自動檢查（可關閉）。有新版時按「打開下載頁」到 [Releases](https://github.com/jerry12122/tailremote-client/releases) 下載；程式不會自己下載或安裝。
+「設定」頁會顯示目前版本，可按「檢查更新」；啟動時也會自動檢查（可關閉）。有新版時：
+
+- **Windows 安裝版**：按「下載並安裝…」並確認。程式下載安裝檔、驗證簽章，通過才執行；Windows 會要求系統管理員權限。開著的遠端連線（含別人連進這台的）會中斷，裝完服務和程式會自動恢復。簽章不符就不安裝。
+- **其他版本**（以及打包時沒填公鑰的版本）：按「打開下載頁」到 [Releases](https://github.com/jerry12122/tailremote-client/releases) 下載。
+
+程式不會在你按下確認前下載或安裝任何東西。還沒有一鍵更新功能的舊版（0.8.0 以前），第一次要手動下載安裝檔執行。
 
 - **Windows**：直接執行新版安裝檔（免安裝版則用新的執行檔取代舊的），主機清單和設定會保留。
 - **Linux 受控端**：解開新版壓縮檔，重跑當初用的安裝腳本：`sudo ./install.sh <帳號>`，有裝遠端畫面的用 `sudo ./install-screen.sh <帳號>`。原本帶的 `serve` 參數要一併帶上。受控端不會自己檢查更新。
@@ -204,6 +209,35 @@ AGPL-3.0-only，全文見 `LICENSE`。把修改版給別人使用（包含讓他
 build-windows.bat            # 產出 dist\TailRemoteClient.exe 與 dist\trc.exe
 build-windows.bat installer  # 單一安裝檔（控制端、被控端和 trc.exe；需 CMake）
 ```
+
+### 發布可一鍵更新的版本（Windows）
+
+**只做一次：產生簽章金鑰**
+
+```powershell
+cargo tauri signer generate -w "$HOME\.tauri\tailremote.key"   # 會要你設密碼
+```
+
+私鑰（`tailremote.key`）和密碼自己保管並備份，不要放進 repo。弄丟或換掉金鑰，已安裝的客戶端就收不了更新，得手動重裝。把公鑰檔 `tailremote.key.pub` 的內容填進 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`。第一個帶公鑰的版本要手動安裝，之後才能一鍵更新。
+
+**每次發版**
+
+1. 改版本號：`src-tauri/tauri.conf.json` 和 `src-tauri/Cargo.toml`。
+2. 設環境變數後打包（沒設就照舊打包，但不產出簽章和 `latest.json`，並顯示警告）：
+
+   ```powershell
+   $env:TAURI_SIGNING_PRIVATE_KEY_PATH = "$HOME\.tauri\tailremote.key"
+   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = Read-Host -MaskInput '簽章密碼'
+   ./scripts/package.ps1
+   ```
+
+3. 建立標籤 `v<版本>` 的 GitHub Release，把 `dist/release-<版本>/` 裡的檔案全部上傳。客戶端讀的是「最新正式版」的 `latest.json`，所以不能是 draft 或 pre-release，安裝檔也不要改名。
+
+```powershell
+gh release create v<版本> (Get-ChildItem dist/release-<版本>).FullName --title v<版本>
+```
+
+簽章不符、下載內容被改、或把舊版安裝檔標成新版號時不安裝，這幾點由 `cargo test --ignore-rust-version -p tailremote-client updates` 檢查。
 
 ### macOS
 
