@@ -303,6 +303,7 @@ export function installClipboard({
       remoteOwnsClipboard = false;
       leftSinceRemoteOwnership = false;
     }
+    if (commitRes?.savedToHome) return 'home';
     return Boolean(commitRes?.pasted || commitRes?.dropped || commitRes?.pending);
   }
 

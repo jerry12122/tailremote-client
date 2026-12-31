@@ -196,14 +196,16 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
     if (job.destination === 'folder' && job.targetLabel) return job.targetLabel;
     if (job.destination === 'desktop') return t('drop.desktop.title');
     if (job.destination === 'clipboard') return job.autoPaste?.appLabel || t('drop.clipboard.title');
-    return t('drop.downloads.title');
+    if (job.destination === 'downloads') return t('drop.downloads.title');
+    return t('drop.home.title');
   }
 
   function destinationDoneLabel(job) {
     if (job.destination === 'folder' && job.targetLabel) return t('transfer.savedToFolder', { name: job.targetLabel });
     if (job.destination === 'desktop') return t('transfer.savedToDesktop');
     if (job.destination === 'clipboard') return t('transfer.copiedToClipboard');
-    return t('transfer.savedToDownloads');
+    if (job.destination === 'downloads') return t('transfer.savedToDownloads');
+    return t('transfer.savedToHome');
   }
 
   function jobSummaryName(job) {
@@ -246,7 +248,8 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
       }
       return t('transfer.toastCopiedClipboard', { summary });
     }
-    return t('transfer.toastSavedDownloads', { summary });
+    if (job.destination === 'downloads') return t('transfer.toastSavedDownloads', { summary });
+    return t('transfer.toastSavedHome', { summary });
   }
 
   function removeJob(job) {
@@ -449,6 +452,7 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
       if (job.showInQueue) scheduleRenderQueue();
       try {
         job.pasted = await commitDroppedFiles(Array.from(job.clipboardPaths), job.autoPaste);
+        if (job.pasted === 'home') job.destination = 'home';
       } catch (err) {
         job.failedFiles++;
         job.errorMessage = err.message;

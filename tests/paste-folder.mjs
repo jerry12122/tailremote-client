@@ -34,7 +34,7 @@ fs.mkdirSync(path.join(tmp, '資料夾/子層/空的'), { recursive: true }); wa
 fs.mkdirSync(path.join(tmp, '整個空的')); want.set('整個空的', 'dir');
 put('單檔.txt', 'single');
 
-let got = new Map(), clipboard = null, refuse = '';
+let got = new Map(), clipboard = null, refuse = '', places = new Set();
 const srv = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
   const json = (status, body) => { r.writeHead(status, { 'content-type': 'application/json' }); r.end(JSON.stringify(body)); };
@@ -47,6 +47,7 @@ const srv = http.createServer((q, r) => {
       if (u.pathname !== '/api/files/upload') return json(200, {});
       const rel = decodeURIComponent(h['x-relative-path'] || h['x-filename']);
       if (refuse && rel.endsWith(refuse)) return json(500, { error: 'Could not create destination file' });
+      places.add(h['x-destination']);
       got.set(rel, h['x-entry-type'] === 'directory' ? 'dir' : body.length);
       json(200, { path: `${h['x-transfer-id']}/${rel}`, size: body.length });
     });
@@ -92,12 +93,15 @@ try {
   toast = await paste(['整個空的', '單檔.txt']);
   ok('空資料夾加單檔', got.get('整個空的') === 'dir' && got.get('單檔.txt') === 6 && roots() === ['單檔.txt', '整個空的'].sort().join(), `${toast} ${roots()}`);
   // 拖放和貼上共用同一套走訪
-  got = new Map();
+  got = new Map(); places = new Set();
   const d = await b.newPage(); await d.goto('http://127.0.0.1:4803/'); await d.waitForFunction('window.ready');
   const cdp = await d.createCDPSession();
   for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: 50, y: 50, data: { items: [], files: [path.join(tmp, '資料夾')], dragOperationsMask: 1 } });
   for (let i = 0; i < 100 && missing('資料夾/').length; i++) await new Promise((r) => setTimeout(r, 100));
   ok('拖放資料夾', !missing('資料夾/').length, `少 ${missing('資料夾/').length} 項`);
+  ok('拖放沒指到資料夾時送到家目錄', [...places].join() === 'home', [...places].join());
+  const said = await d.waitForFunction(() => document.body.textContent.includes('Saved to the Home folder'), { timeout: 10000 }).then(() => true, () => false);
+  ok('完成提示寫家目錄', said, await d.$eval('#transferQueue', (t) => t.textContent.trim().replace(/\s+/g, ' ')));
   await d.close();
   refuse = '甲.txt';
   toast = await paste(['資料夾']);

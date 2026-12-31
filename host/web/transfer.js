@@ -187,7 +187,7 @@ export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostNa
   // Non-blocking compact bottom drop dock + dynamic cursor-following target badge
   const dropDock = $('dropDock');
   const dropZones = [...dropDock.querySelectorAll('.dropZone')];
-  const defaultZone = dropZones.find((z) => z.dataset.dest === 'downloads') || dropZones[0] || null;
+  const defaultZone = dropZones.find((z) => z.dataset.dest === 'home') || dropZones[0] || null;
   const cursorBadge = $('dropCursorBadge');
   const cursorBadgeLabel = $('dropCursorLabel');
   let dragDepth = 0;
@@ -215,7 +215,7 @@ export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostNa
     if (target.kind === 'folder' && target.label) return t('drop.copyToFolder', { name: target.label });
     if (target.kind === 'desktop') return t('drop.copyToDesktop');
     if (target.kind === 'app' && target.label) return t('drop.pasteInto', { name: target.label });
-    return t('drop.copyToDownloads');
+    return t('drop.copyToHome');
   }
 
   let badgeWidth = 168;
@@ -505,7 +505,7 @@ export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostNa
       return;
     }
 
-    let destination = zone?.dataset.dest || 'downloads';
+    let destination = zone?.dataset.dest || 'home';
     let jobOpts = {};
     const resolvedTarget = zone ? null : freshTarget;
     if (!zone && resolvedTarget) {
