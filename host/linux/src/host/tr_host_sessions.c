@@ -346,7 +346,7 @@ void tr_host_handle_session_routes(tr_host_t *host, tailhttp_conn_t *conn,
                 s->show_cursor = tr_jv_bool(sc, s->show_cursor);
             }
             cap = s->cap;
-            show_cursor = s->show_cursor;
+            show_cursor = s->show_cursor || s->other_viewers > 0;
             pthread_mutex_unlock(&s->media_mu);
         }
         if (cap) {
@@ -424,7 +424,7 @@ void tr_host_handle_session_routes(tr_host_t *host, tailhttp_conn_t *conn,
         memcpy(s->display_id, old_display, sizeof(s->display_id));
         if (new_cap) {
             if (has_fps) tr_capture_set_fps(new_cap, new_fps);
-            if (tr_jv_is_bool(cursor)) tr_capture_set_show_cursor(new_cap, tr_jv_bool(cursor, false));
+            if (tr_jv_is_bool(cursor)) tr_capture_set_show_cursor(new_cap, tr_jv_bool(cursor, false) || s->other_viewers > 0);
         }
         int crc = new_cap ? tr_capture_start(new_cap) : -1;
         if (crc != 0) {
@@ -682,7 +682,17 @@ void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailh
             int h = (int)tr_jv_i64(tr_jv_get(body, "height"), 1080);
             bool hidpi = tr_jv_bool(tr_jv_get(body, "hiDPI"), false);
             int refresh = virtual_refresh_rate(body);
+            /* Matching the viewer's window must not resize the desktop under other people. */
+            bool auto_match = tr_jv_bool(tr_jv_get(body, "auto"), false);
+            pthread_mutex_lock(&host->mu);
+            bool shared = auto_match && tr_host_other_devices_locked(
+                host, NULL, tr_jv_str(tr_jv_get(body, "clientId"), "")) > 0;
+            pthread_mutex_unlock(&host->mu);
             tr_json_free(body);
+            if (shared) {
+                tailhttp_send_error(conn, 409, "Another device is using this host.", NULL, false);
+                return;
+            }
 
             if (w < 640 || w > (hidpi ? 4096 : 8192) || h < 480 || h > (hidpi ? 4096 : 8192)) {
                 tailhttp_send_error(conn, 400, "Invalid display dimensions", NULL, false);

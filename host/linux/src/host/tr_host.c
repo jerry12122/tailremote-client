@@ -195,9 +195,48 @@ void tr_host_sync_sleep_inhibit(tr_host_t *host) {
     pthread_mutex_lock(&host->sleep_inhibit_mu);
     pthread_mutex_lock(&host->mu);
     bool any_connected = host_any_session_connected_locked(host);
+    /* Every join and leave passes through here, so viewer counts stay current. */
+    tr_host_sync_viewers_locked(host);
     pthread_mutex_unlock(&host->mu);
     tr_sleep_inhibit_set(&host->sleep_inhibit, any_connected);
     pthread_mutex_unlock(&host->sleep_inhibit_mu);
+}
+
+/* Tabs of one device count once; a session without a clientId counts on its own. */
+int tr_host_other_devices_locked(const tr_host_t *host, const tr_session_t *self, const char *client_id) {
+    const char *seen[TR_MAX_SESSIONS];
+    int count = 0;
+    for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
+        tr_session_t *s = host->sessions[i];
+        if (!s || s == self || !atomic_load(&s->connected)) continue;
+        if (client_id && client_id[0] && strcmp(s->client_id, client_id) == 0) continue;
+        const char *id = s->client_id[0] ? s->client_id : s->id;
+        int j = 0;
+        while (j < count && strcmp(seen[j], id) != 0) ++j;
+        if (j == count) seen[count++] = id;
+    }
+    return count;
+}
+
+void tr_host_sync_viewers_locked(tr_host_t *host) {
+    for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
+        tr_session_t *s = host->sessions[i];
+        if (!s || !atomic_load(&s->connected)) continue;
+        int others = tr_host_other_devices_locked(host, s, s->client_id);
+        pthread_mutex_lock(&s->media_mu);
+        if (others != s->other_viewers) {
+            s->other_viewers = others;
+            /* Draw the cursor so people see each other's pointer. */
+            if (s->cap) tr_capture_set_show_cursor(s->cap, s->show_cursor || others > 0);
+        }
+        pthread_mutex_unlock(&s->media_mu);
+        /* clipboard_ready marks an open input channel. */
+        if (others != s->sent_viewers && s->clipboard_ready && s->rtc) {
+            char msg[24];
+            int n = snprintf(msg, sizeof(msg), "viewers:%d", others);
+            if (tailrtc_send_datachannel(s->rtc, msg, (size_t)n) == 0) s->sent_viewers = others;
+        }
+    }
 }
 
 bool tr_host_detach_session_locked(tr_host_t *host, tr_session_t *s) {

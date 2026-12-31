@@ -269,6 +269,8 @@ void tr_host_media_on_datachannel_open(tr_session_t *s, const char *label) {
         pthread_mutex_lock(&s->host->mu);
         s->clipboard_ready = true;
         s->clipboard_revision = 0;
+        s->sent_viewers = 0;
+        tr_host_sync_viewers_locked(s->host);
         pthread_mutex_unlock(&s->host->mu);
         tr_transfer_monitor_clipboard(s->host->transfer, clipboard_event, s->host);
         const uint8_t msg[2] = { 0x10u, 0u };
@@ -421,7 +423,7 @@ tailrtc_t *tr_host_create_rtc(tr_session_t *s) {
 tr_capture_t *tr_host_create_capture(tr_session_t *s) {
     tr_capture_t *new_cap = tr_capture_create(s->display_id, s->fps, on_capture_frame, s);
     if (new_cap) {
-        tr_capture_set_show_cursor(new_cap, s->show_cursor);
+        tr_capture_set_show_cursor(new_cap, s->show_cursor || s->other_viewers > 0);
         tr_capture_set_hdr(new_cap, s->hdr_requested);
     }
     return new_cap;

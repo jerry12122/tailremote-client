@@ -32,7 +32,6 @@ typedef struct {
     char owner[64];
     char client_id[65];
     bool invalidated;
-    bool replaced;
 } pending_offer_t;
 
 typedef struct {
@@ -54,6 +53,9 @@ typedef struct tr_session {
     int fps;
     uint32_t max_bitrate_bps;
     bool show_cursor;
+    /* Devices other than this one that are connected; drives the cursor and the viewer count. */
+    int other_viewers;
+    int sent_viewers;
     bool clipboard_ready;
     uint64_t clipboard_revision;
     bool cursor_shape_sent;
@@ -180,6 +182,8 @@ void tr_host_format_direct_share_url(const char *ip, uint16_t port, const char *
 bool tr_host_refresh_tailscale_state(tr_host_t *host, bool force_query);
 void tr_host_refresh_idle_inhibit_locked(tr_host_t *host);
 void tr_host_sync_sleep_inhibit(tr_host_t *host);
+int tr_host_other_devices_locked(const tr_host_t *host, const tr_session_t *self, const char *client_id);
+void tr_host_sync_viewers_locked(tr_host_t *host);
 bool tr_host_detach_session_locked(tr_host_t *host, tr_session_t *s);
 void tr_host_wake_reaper(tr_host_t *host);
 bool tr_host_update_idle_state_locked(tr_host_t *host);
