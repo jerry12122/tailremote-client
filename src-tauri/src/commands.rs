@@ -283,11 +283,32 @@ pub fn open_accessibility_settings(view: Webview) -> Result<()> {
     Ok(())
 }
 
-/// 回傳新版的版本號，沒有就是 null。
+#[derive(serde::Serialize)]
+pub struct Newer {
+    version: String,
+    /// 能不能直接下載安裝；不能就只給下載頁
+    installable: bool,
+}
+
+/// 回傳比目前新的版本，沒有就是 null。
 #[tauri::command]
-pub async fn check_update(view: Webview) -> Result<Option<String>> {
+pub async fn check_update(view: Webview) -> Result<Option<Newer>> {
     hub_only(&view)?;
-    trc_net::update::check(env!("CARGO_PKG_VERSION")).await
+    #[cfg(windows)]
+    let installable = crate::updates::installable(view.app_handle());
+    #[cfg(not(windows))]
+    let installable = false;
+    Ok(trc_net::update::check(env!("CARGO_PKG_VERSION")).await?.map(|version| Newer { version, installable }))
+}
+
+/// 下載、驗簽、執行安裝檔。畫面要先讓使用者確認。
+#[tauri::command]
+pub async fn install_update(view: Webview) -> Result<()> {
+    hub_only(&view)?;
+    #[cfg(windows)]
+    return crate::updates::install(view.app_handle()).await;
+    #[cfg(not(windows))]
+    Err("這個系統請到下載頁取得新版".into())
 }
 
 /// 用系統瀏覽器開下載頁。網址固定，畫面不能指定。

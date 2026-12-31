@@ -16,6 +16,8 @@ mod session;
 mod state;
 mod tools;
 mod transfers;
+#[cfg(windows)]
+mod updates;
 mod workspace;
 
 use state::AppState;
@@ -41,7 +43,11 @@ fn main() {
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("無法建立執行緒");
     tauri::async_runtime::set(runtime.handle().clone());
 
-    let result = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // 外掛只給 Rust 端用；capabilities/ 沒放行它的任何指令
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let result = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
@@ -100,6 +106,7 @@ fn main() {
             password::password_answer,
             commands::check_update,
             commands::open_releases,
+            commands::install_update,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

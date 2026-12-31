@@ -187,8 +187,27 @@ const result = el('span', { className: 'hint' });
 const found = el('span', {});
 const failed = el('p', { className: 'error', hidden: true, attrs: { role: 'alert' } });
 const checkButton = button('檢查更新', () => void checkUpdate(true));
-const foundRow = el('div', { className: 'item', hidden: true }, found, button('打開下載頁', () => invoke('open_releases').catch((e) => showFailure(String(e))), 'main'));
+const page = button('打開下載頁', () => invoke('open_releases').catch((e) => showFailure(String(e))));
+const installButton = button('下載並安裝…', () => void install(), 'main');
+const foundRow = el('div', { className: 'item', hidden: true }, found, page, installButton);
 let checking = false;
+let latest = '';
+
+async function install() {
+  const text = '下載完成並通過簽章驗證後，TailRemote 會關閉並安裝新版，Windows 會要求系統管理員權限。開著的遠端畫面、檔案傳輸和終端機，以及別人連進這台電腦的連線，都會中斷。';
+  if (!(await ask(`要更新到 ${latest} 嗎？`, text, '更新'))) return;
+  checkButton.disabled = installButton.disabled = true;
+  showFailure('');
+  result.textContent = '下載中，完成後自動安裝…';
+  try {
+    await invoke('install_update');
+  } catch (e) {
+    showFailure(String(e));
+  } finally {
+    checkButton.disabled = installButton.disabled = false;
+    result.textContent = '';
+  }
+}
 
 function showFailure(text: string) {
   failed.textContent = text;
@@ -197,7 +216,7 @@ function showFailure(text: string) {
 
 /** 啟動時的檢查失敗就安靜略過，自己按的才顯示原因 */
 async function checkUpdate(manual: boolean) {
-  if (checking) return;
+  if (checking || installButton.disabled) return;
   checking = true;
   checkButton.disabled = true;
   if (manual) {
@@ -205,9 +224,12 @@ async function checkUpdate(manual: boolean) {
     result.textContent = '檢查中…';
   }
   try {
-    const latest = await invoke<string | null>('check_update');
+    const newer = await invoke<{ version: string; installable: boolean } | null>('check_update');
+    latest = newer?.version ?? '';
     found.textContent = latest ? `有新版 ${latest}` : '';
     foundRow.hidden = !latest;
+    installButton.hidden = !newer?.installable;
+    page.className = newer?.installable ? 'btn' : 'btn main';
     result.textContent = latest ? '' : '沒有更新的版本';
   } catch (e) {
     if (manual) {

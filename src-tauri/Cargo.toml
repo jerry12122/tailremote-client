@@ -31,6 +31,8 @@ url = "2"
 rfd = { version = "0.17", default-features = false, features = ["common-controls-v6"] }
 
 [target.'cfg(windows)'.dependencies]
+base64 = "0.22"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
@@ -48,3 +50,6 @@ windows = { version = "0.62", features = [
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 core-graphics = "0.25"
+
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { version = "2", features = ["test"] }

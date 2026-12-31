@@ -47,6 +47,7 @@
     "allow-machine-apply",
     "allow-machine-disconnect",
     "allow-check-update",
-    "allow-open-releases"
+    "allow-open-releases",
+    "allow-install-update"
   ]
 }

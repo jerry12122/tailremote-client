@@ -46,6 +46,7 @@ fn main() {
         "password_answer",
         "check_update",
         "open_releases",
+        "install_update",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands)).expect("tauri build");
     embed_loader();

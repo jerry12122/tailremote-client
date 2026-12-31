@@ -37,8 +37,9 @@ async function open(scheme = 'light', extra = [], size = { width: 1000, height: 
       if (cmd === 'tabs') return window.layout; if (cmd === 'transfer_summary') return { running: 0, failed: 0, sent: 0, total: 0 }; if (cmd === 'transfers') return window.queue ?? [];
       if (cmd === 'set_inset') { window.inset = args; return null; } if (cmd === 'cover') { (window.covers ??= []).push(args.on); return null; }
       if (cmd === 'machine_status') return { installed: false, enabled: false };
-      if (cmd === 'check_update') { window.checks = (window.checks ?? 0) + 1; const r = localStorage.getItem('test.update'); if (r === 'offline') throw '連不上 GitHub，請確認網路'; return r; }
+      if (cmd === 'check_update') { window.checks = (window.checks ?? 0) + 1; const r = localStorage.getItem('test.update'); if (r === 'offline') throw '連不上 GitHub，請確認網路'; return r && { version: r, installable: !!localStorage.getItem('test.installable') }; }
       window.calls.push([cmd, args]);
+      if (cmd === 'install_update') throw '下載或驗證失敗，沒有安裝：簽章不符';
       if (window.slow) await new Promise(r => setTimeout(r, window.slow));
       if (cmd === 'add_host') { if (args.address === 'bad') throw '看不懂這個位址'; window.snap = { ...window.snap, hosts: [...window.snap.hosts, { ...base, id: 'url:new', name: args.name || args.address, originalName: args.name || args.address, url: 'https://new:7443/', detail: 'https://new:7443', manual: true, health: 'checking' }] }; window.fire('state', window.snap); }
       if (cmd === 'rename_host') { if (args.name === 'fail') throw '無法寫入 hosts.json'; window.snap = { ...window.snap, hosts: window.snap.hosts.map(h => h.id === args.id ? { ...h, name: args.name.trim() || h.originalName } : h) }; window.fire('state', window.snap); }
@@ -245,6 +246,16 @@ for (const scheme of ['light', 'dark']) {
   await press('檢查更新'); await wait(60); ok('顯示有新版', await shown('有新版 0.10.0'));
   await u.screenshot({ path: `${out}/update-new-${scheme}.png` });
   await calls(u); await press('打開下載頁'); await wait(40); ok('開下載頁不帶網址', JSON.stringify(await calls(u)) === '[["open_releases",{}]]');
+  ok('不能直接安裝時沒有安裝按鈕', await u.$$eval('#machine-content button', (b) => b.every((e) => !e.textContent.startsWith('下載並安裝') || e.hidden)));
+  await u.evaluate(() => localStorage.setItem('test.installable', '1')); await press('檢查更新'); await wait(60);
+  await u.screenshot({ path: `${out}/update-install-${scheme}.png` });
+  await calls(u); await press('下載並安裝…'); await wait(200);
+  ok('安裝前先確認並提示會中斷連線', (await text(u, '#ask')).includes('都會中斷') && JSON.stringify(await calls(u)) === '[]');
+  await u.screenshot({ path: `${out}/update-confirm-${scheme}.png` });
+  await u.keyboard.press('Escape'); await wait(60); ok('取消就不安裝', JSON.stringify(await calls(u)) === '[]');
+  await press('下載並安裝…'); await wait(200); await u.click('#ask button.main'); await wait(60);
+  ok('確認後才安裝', JSON.stringify(await calls(u)) === '[["install_update",{}]]');
+  ok('安裝失敗顯示原因', await shown('沒有安裝：簽章不符'));
   await u.evaluate(() => localStorage.setItem('test.update', 'offline'));
   await press('檢查更新'); await wait(60); ok('手動檢查失敗顯示原因', await shown('無法檢查更新：連不上 GitHub'));
   await u.screenshot({ path: `${out}/update-offline-${scheme}.png` });

@@ -1,4 +1,4 @@
-//! 查有沒有新版。只問不下載：安裝檔沒有簽章，裝不裝由使用者決定。
+//! 查有沒有新版。只問不下載；下載安裝在 src-tauri/src/updates.rs。
 use crate::{http, Dialer};
 use std::time::Duration;
 use url::Url;
