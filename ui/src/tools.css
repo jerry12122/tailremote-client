@@ -7,6 +7,8 @@
 #machine-page, #tools-page, .toolview, .toolview section { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
 #machine, #settings { display: flex; gap: 8px; align-items: center; margin: 6px 6px 0; padding: 8px; border: 0; border-radius: 6px; background: var(--fill); color: var(--text); text-align: left; }
 #machine[aria-current="true"], #settings[aria-current="true"] { background: var(--accent); color: #fff; }
+#update-mark { margin-left: auto; color: var(--accent-text); font-size: 11px; font-weight: 600; }
+#settings[aria-current="true"] #update-mark { color: inherit; }
 .toolview footer, #machine-page footer { display: flex; gap: 8px; align-items: center; min-height: 28px; padding: 4px 10px; border-top: 1px solid var(--line); }
 .toolview footer span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .panes { display: flex; flex: 1; min-height: 0; }

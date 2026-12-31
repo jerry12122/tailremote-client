@@ -237,13 +237,16 @@ for (const scheme of ['light', 'dark']) {
   const u = await open(scheme); await go(u);
   const reload = async () => { await u.reload(); await u.waitForSelector('[data-id]'); await wait(80); await u.click('#settings'); await wait(80); };
   const shown = (s) => u.$eval('#machine-content', (e, s) => e.innerText.includes(s), s);
+  const marked = () => u.$eval('#update-mark', (e) => !e.hidden && e.offsetWidth > 0);
   const press = async (label) => { for (const b of await u.$$('#machine-content button')) if (await b.evaluate((e, l) => e.textContent === l, label)) return void (await b.click()); throw new Error('找不到按鈕 ' + label); };
   await u.evaluate(() => localStorage.clear()); await reload();
   ok('預設啟動時自動檢查一次', await u.evaluate(() => window.checks) === 1);
   ok('顯示目前版本與無新版', await shown('目前版本 0.9.0') && await shown('沒有更新的版本') && !(await shown('打開下載頁')));
+  ok('沒有新版時設定按鈕沒有標記', !(await marked()));
   await u.screenshot({ path: `${out}/update-none-${scheme}.png` });
   await u.evaluate(() => localStorage.setItem('test.update', '0.10.0'));
   await press('檢查更新'); await wait(60); ok('顯示有新版', await shown('有新版 0.10.0'));
+  ok('手動查到後設定按鈕有標記，也唸得出來', await marked() && !!(await u.$('::-p-aria([name="設定 有新版"][role="button"])')));
   await u.screenshot({ path: `${out}/update-new-${scheme}.png` });
   await calls(u); await press('打開下載頁'); await wait(40); ok('開下載頁不帶網址', JSON.stringify(await calls(u)) === '[["open_releases",{}]]');
   ok('不能直接安裝時沒有安裝按鈕', await u.$$eval('#machine-content button', (b) => b.every((e) => !e.textContent.startsWith('下載並安裝') || e.hidden)));
@@ -256,12 +259,19 @@ for (const scheme of ['light', 'dark']) {
   await press('下載並安裝…'); await wait(200); await u.click('#ask button.main'); await wait(60);
   ok('確認後才安裝', JSON.stringify(await calls(u)) === '[["install_update",{}]]');
   ok('安裝失敗顯示原因', await shown('沒有安裝：簽章不符'));
+  // 啟動時的自動檢查也要標，不必打開設定頁
+  await u.reload(); await u.waitForSelector('[data-id]'); await wait(80); ok('自動查到後設定按鈕有標記', await marked());
+  await u.screenshot({ path: `${out}/update-mark-${scheme}.png` });
+  await u.click('#settings'); await wait(80);
+  await u.click('#machine-content [role=switch]'); ok('關掉自動檢查，自動查到的標記收起', !(await marked()));
+  await press('檢查更新'); await wait(60); ok('關掉後手動查到仍會標', await marked());
+  await u.click('#machine-content [role=switch]');
   await u.evaluate(() => localStorage.setItem('test.update', 'offline'));
   await press('檢查更新'); await wait(60); ok('手動檢查失敗顯示原因', await shown('無法檢查更新：連不上 GitHub'));
   await u.screenshot({ path: `${out}/update-offline-${scheme}.png` });
   await reload(); ok('啟動時檢查失敗不顯示錯誤', !(await shown('無法檢查更新')) && await shown('目前版本'));
   await u.click('#machine-content [role=switch]'); await u.evaluate(() => localStorage.removeItem('test.update')); await reload();
-  ok('關掉開關後啟動不檢查', await u.evaluate(() => window.checks) === undefined && !(await u.$eval('#machine-content [role=switch]', e => e.checked)));
+  ok('關掉開關後啟動不檢查', await u.evaluate(() => window.checks) === undefined && !(await u.$eval('#machine-content [role=switch]', e => e.checked)) && !(await marked()));
   await u.evaluate(() => localStorage.clear()); await u.close();
 }
 ok('沒有錯誤 ' + errs.join('|'), !errs.length);

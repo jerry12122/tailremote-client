@@ -192,6 +192,12 @@ const installButton = button('下載並安裝…', () => void install(), 'main')
 const foundRow = el('div', { className: 'item', hidden: true }, found, page, installButton);
 let checking = false;
 let latest = '';
+let askedByUser = false;
+
+/** 側邊欄「設定」上的標記。關掉自動檢查後，只留自己按出來的結果 */
+function mark() {
+  $('update-mark').hidden = !latest || (!askedByUser && localStorage.getItem(AUTO) === 'off');
+}
 
 async function install() {
   const text = '下載完成並通過簽章驗證後，TailRemote 會關閉並安裝新版，Windows 會要求系統管理員權限。開著的遠端畫面、檔案傳輸和終端機，以及別人連進這台電腦的連線，都會中斷。';
@@ -226,6 +232,8 @@ async function checkUpdate(manual: boolean) {
   try {
     const newer = await invoke<{ version: string; installable: boolean } | null>('check_update');
     latest = newer?.version ?? '';
+    askedByUser = manual;
+    mark();
     found.textContent = latest ? `有新版 ${latest}` : '';
     foundRow.hidden = !latest;
     installButton.hidden = !newer?.installable;
@@ -252,7 +260,10 @@ const updates = section(
   [
     el('div', { className: 'item' }, el('span', {}, current, result), checkButton),
     foundRow,
-    toggle('啟動時自動檢查', '', localStorage.getItem(AUTO) !== 'off', (on) => localStorage.setItem(AUTO, on ? 'on' : 'off')),
+    toggle('啟動時自動檢查', '', localStorage.getItem(AUTO) !== 'off', (on) => {
+      localStorage.setItem(AUTO, on ? 'on' : 'off');
+      mark();
+    }),
   ],
   '向 GitHub 查詢最新版本，不會自動下載或安裝。',
   failed,
