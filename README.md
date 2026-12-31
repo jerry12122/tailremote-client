@@ -183,6 +183,13 @@ Linux 可以只裝受控端（下載檔在 [Releases](https://github.com/jerry12
 - **Linux x86_64 / ARM64**：檔案與終端機；RK3588 另有畫面與鍵鼠。見 [crates/agent/README.md](crates/agent/README.md)。
 - **Windows x64**：沒有獨立的受控端安裝檔，安裝客戶端安裝檔 `TailRemoteClient-…-windows-x64-setup.exe`，再到「本機與密碼」開啟被控並設密碼（見[上一節](#️-被控端windows併在同一個程式)）。
 
+## 🔄 如何更新
+
+「設定」頁會顯示目前版本，可按「檢查更新」；啟動時也會自動檢查（可關閉）。有新版時按「打開下載頁」到 [Releases](https://github.com/jerry12122/tailremote-client/releases) 下載；程式不會自己下載或安裝。
+
+- **Windows**：直接執行新版安裝檔（免安裝版則用新的執行檔取代舊的），主機清單和設定會保留。
+- **Linux 受控端**：解開新版壓縮檔，重跑當初用的安裝腳本：`sudo ./install.sh <帳號>`，有裝遠端畫面的用 `sudo ./install-screen.sh <帳號>`。原本帶的 `serve` 參數要一併帶上。受控端不會自己檢查更新。
+
 ## 📄 授權
 
 AGPL-3.0-only，全文見 `LICENSE`。把修改版給別人使用（包含讓他們透過網路連上你的主機）時，要一併提供原始碼。
