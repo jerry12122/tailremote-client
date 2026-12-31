@@ -68,6 +68,9 @@ public:
     SessionDiag diagnostics() const;
     bool expired() const;
     void displayChanged();
+    bool connected() const { return connected_.load(std::memory_order_acquire) && !closed_.load(std::memory_order_acquire); }
+    // Tells the viewer how many other devices are here and draws the host cursor for it.
+    void setOtherViewers(int others);
     void sendMessage(const std::string& text);
     void sendBinary(const uint8_t* data, size_t len);
     void sendBinary(const std::vector<uint8_t>& data);
@@ -105,6 +108,7 @@ private:
     std::atomic_bool connected_{false};
     std::atomic_bool closed_{false};
     std::atomic_bool dcOpen_{false};
+    int sentViewers_ = 0;
     std::atomic<uint64_t> connectedAtMs_{0};
     std::atomic<uint64_t> lastKeyframeReqMs_{0};
     std::atomic<uint64_t> lastSasReqMs_{0};

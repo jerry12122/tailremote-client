@@ -314,6 +314,10 @@ if(TAILREMOTE_BUILD_TESTS)
   target_link_libraries(test_privileged_boundaries PRIVATE host)
   add_test(NAME test_privileged_boundaries COMMAND test_privileged_boundaries)
 
+  add_executable(test_multi_viewer tests/test_multi_viewer.cpp)
+  target_link_libraries(test_multi_viewer PRIVATE host)
+  add_test(NAME test_multi_viewer COMMAND test_multi_viewer)
+
   add_executable(direct_harness tests/direct_harness.cpp)
   target_link_libraries(direct_harness PRIVATE host)
 

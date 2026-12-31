@@ -536,6 +536,13 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         auto list = available();
         auto d = findDisplay(list);
         if (d == list.end()) return replyError(res, "Display unavailable", 404);
+        // Matching the viewer's window must not resize the desktop under other people.
+        if (body.boolean("auto", false)) {
+            std::lock_guard lock(mutex);
+            const std::string clientId = body["clientId"].isString() ? body.str("clientId") : std::string{};
+            if (otherDevices(sessions, "", clientId) > 0)
+                return replyError(res, "Another device is using this host.", 409);
+        }
         const bool isVirt = vdd::isVirtualOutput(d->name);
         bool ok = false;
         if (body.boolean("restore", false)) {

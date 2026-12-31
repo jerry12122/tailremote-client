@@ -493,6 +493,13 @@ void Session::displayChanged() {
     sendMessage("display-configuration-changed");
 }
 
+void Session::setOtherViewers(int others) {
+    stats->shared.store(others > 0, std::memory_order_relaxed);
+    if (others == sentViewers_ || !transport_ || !dcOpen_.load(std::memory_order_acquire)) return;
+    const std::string text = "viewers:" + std::to_string(others);
+    if (tailrtc_send_datachannel(transport_, text.data(), text.size()) == 0) sentViewers_ = others;
+}
+
 void Session::sendMessage(const std::string& text) {
     if (!transport_ || !dcOpen_.load(std::memory_order_acquire)) return;
     tailrtc_send_datachannel(transport_, text.data(), text.size());

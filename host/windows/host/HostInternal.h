@@ -23,6 +23,22 @@ using Req = http::Request;
 using Res = http::Response;
 struct Active { std::string owner, clientId; std::vector<std::string> hostIPs; bool direct = false; std::shared_ptr<Session> session; };
 using SessionMap = tv::FlatMap<std::string, Active>;
+// Connections the host serves at once. Each one has its own capture and encoder.
+inline constexpr size_t kMaxSessions = 8;
+// Connected devices other than `clientId`. Tabs of one device count once;
+// a session without a clientId counts on its own.
+inline int otherDevices(const SessionMap& sessions, const std::string& self, const std::string& clientId) {
+    std::vector<std::string> seen;
+    for (const auto& [sid, active] : sessions) {
+        if (sid == self || !active.session->connected()) continue;
+        if (!clientId.empty() && active.clientId == clientId) continue;
+        const std::string& id = active.clientId.empty() ? sid : active.clientId;
+        bool known = false;
+        for (const auto& other : seen) known = known || other == id;
+        if (!known) seen.push_back(id);
+    }
+    return static_cast<int>(seen.size());
+}
 struct AuthFailures {
     tv::FlatMap<std::string, std::vector<std::chrono::steady_clock::time_point>> byPeer;
     void clear() {

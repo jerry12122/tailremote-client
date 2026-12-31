@@ -23,6 +23,8 @@ struct StreamStats {
     std::atomic_int captureFps{60};
     std::atomic_uint64_t maxSize{0};
     std::atomic_bool showCursor{false};
+    // Another device is connected: draw the cursor so people see each other's pointer.
+    std::atomic_bool shared{false};
     std::atomic_bool forceKeyFrame{false};
     int maxBitrate = 0;
     int width = 0, height = 0;

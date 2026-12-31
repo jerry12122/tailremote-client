@@ -324,7 +324,7 @@ VideoPipeline::VideoPipeline(Display display,
                                 waitMs = static_cast<unsigned>(std::clamp<long long>(stillRemMs, 1, capMs));
                             }
                         }
-                        auto res = desktop->captureFrame(waitMs, stats->showCursor.load(std::memory_order_relaxed), &iterErr);
+                        auto res = desktop->captureFrame(waitMs, stats->showCursor.load(std::memory_order_relaxed) || stats->shared.load(std::memory_order_relaxed), &iterErr);
                         const auto now = std::chrono::steady_clock::now();
                         if (bridgeRecovery.probedPid != 0 && desktop->isSoftwareCapture()) {
                             applyBridgeRecoveryPolicy(*desktop);

@@ -603,6 +603,9 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                         }
                     }
                     hasSessions = !sessions.empty();
+                    for (const auto& [k, active] : sessions) {
+                        active.session->setOtherViewers(otherDevices(sessions, k, active.clientId));
+                    }
                     if (restorePending && sessions.empty()) {
                         auto now=Clock::now();
                         if (!idleSince) idleSince=now;
