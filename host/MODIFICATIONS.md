@@ -14,6 +14,7 @@
 - Linux 主機：新增 `linux/tailremote-session.sh`，跟著作用中的桌面工作階段切換上游主機與 kms 主機。
 - Linux 主機：`-DTAILREMOTE_MPP=ON` 讓上游主機也用 Rockchip MPP 編碼（共用 `linux/kms/encoder_mpp.c`）；RGA 讀不了的 DMA-BUF（非 linear、有偏移、上下顛倒）改走共享記憶體擷取。
 - 併進 TailRemote Client：新增 `--background`（不顯示自己的系統匣圖示）、`--enable`、`--disable`；agent 專用權杖；`/api/disconnect`。產品安裝檔由 `src-tauri/installer/` 打包，這裡原本的安裝程式不再使用。
+- Windows、Linux 主機：多台裝置可同時看和操作（原版只留最後連上的那台），最多 8 條連線，滿了回 429 `session-limit`；有別台在時畫出主機游標、拒絕自動改解析度；網頁顯示其他裝置數。KMS 主機的按鍵改成每個連線各記各的。
 
 ## 跟上游同步
 
