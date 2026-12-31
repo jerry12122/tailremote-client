@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "Dieser Bildschirm ist in einem anderen Tab aktiv.",
   "conn.directionSwitched": "Steuerung wurde auf den anderen Desktop übertragen.",
   "conn.lost": "Verbindung unterbrochen.",
+  "conn.sessionLimit": "Dieser Host hat die maximale Anzahl an Verbindungen erreicht. Versuche es erneut, sobald jemand die Verbindung trennt.",
+  "viewers.others": "Weitere Geräte mit Steuerung: {n}",
   "unlock.title": "Desktop entsperren",
   "unlock.password": "Passwort",
   "unlock.submit": "Entsperren",

@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "Esta pantalla está activa en otra pestaña.",
   "conn.directionSwitched": "El control cambió al otro escritorio.",
   "conn.lost": "Conexión perdida.",
+  "conn.sessionLimit": "Este equipo ya tiene el máximo de conexiones. Vuelve a intentarlo cuando alguien se desconecte.",
+  "viewers.others": "Otros dispositivos con control: {n}",
   "unlock.title": "Desbloquea tu escritorio",
   "unlock.password": "Contraseña",
   "unlock.submit": "Desbloquear",

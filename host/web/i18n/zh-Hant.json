@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "此顯示器已在另一個分頁中開啟。",
   "conn.directionSwitched": "控制權已切換至對方桌面。",
   "conn.lost": "連線已中斷。",
+  "conn.sessionLimit": "此主機的連線數已滿，請等其他人中斷後再試。",
+  "viewers.others": "另有 {n} 台裝置也在操作",
   "unlock.title": "解鎖桌面",
   "unlock.password": "密碼",
   "unlock.submit": "解鎖",

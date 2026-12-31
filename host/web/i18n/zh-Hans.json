@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "此显示器已在另一个标签页中打开。",
   "conn.directionSwitched": "控制权已切换至对方桌面。",
   "conn.lost": "连接已断开。",
+  "conn.sessionLimit": "此主机的连接数已满，请等其他人断开后再试。",
+  "viewers.others": "另有 {n} 台设备也在操作",
   "unlock.title": "解锁桌面",
   "unlock.password": "密码",
   "unlock.submit": "解锁",

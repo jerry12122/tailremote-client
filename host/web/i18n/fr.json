@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "Cet écran est actif dans un autre onglet.",
   "conn.directionSwitched": "Le contrôle a été transféré à l’autre bureau.",
   "conn.lost": "Connexion perdue.",
+  "conn.sessionLimit": "Cet hôte a atteint le nombre maximal de connexions. Réessayez quand quelqu’un se déconnecte.",
+  "viewers.others": "Autres appareils aux commandes : {n}",
   "unlock.title": "Déverrouillez votre bureau",
   "unlock.password": "Mot de passe",
   "unlock.submit": "Déverrouiller",

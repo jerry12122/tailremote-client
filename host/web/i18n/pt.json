@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "Esta tela está ativa em outra aba.",
   "conn.directionSwitched": "Controle alternado para o outro computador.",
   "conn.lost": "Conexão perdida.",
+  "conn.sessionLimit": "Este host já atingiu o número máximo de conexões. Tente novamente quando alguém se desconectar.",
+  "viewers.others": "Outros dispositivos no controle: {n}",
   "unlock.title": "Desbloqueie seu desktop",
   "unlock.password": "Senha",
   "unlock.submit": "Desbloquear",

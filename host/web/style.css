@@ -647,6 +647,33 @@ body.view-mode {
   background: rgba(239, 68, 68, 0.18);
   color: #fca5a5;
 }
+/* Passive presence status; sits outside the toolbar so it stays visible when that collapses. */
+#viewers {
+  position: absolute;
+  z-index: 1;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #f4f4f5;
+  background: rgba(18, 18, 22, 0.62);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  pointer-events: none;
+}
+#viewers[hidden] {
+  display: none;
+}
+#viewers svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
 #statsHud {
   position: absolute;
   z-index: 2;

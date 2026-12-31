@@ -71,6 +71,8 @@ const EN_DICT = {
   "conn.noWebRTC": "This browser cannot show the remote desktop. Try another browser.",
   "conn.directionSwitched": "Control switched to the other desktop.",
   "conn.lost": "Connection lost.",
+  "conn.sessionLimit": "This host already has the maximum number of connections. Try again after someone disconnects.",
+  "viewers.others": "Other devices in control: {n}",
   "unlock.title": "Unlock your desktop",
   "unlock.password": "Password",
   "unlock.submit": "Unlock",

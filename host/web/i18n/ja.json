@@ -52,6 +52,8 @@
   "conn.activeOtherTab": "このディスプレイは別のタブで表示中です。",
   "conn.directionSwitched": "操作対象が相手のデスクトップに切り替わりました。",
   "conn.lost": "接続が切断されました。",
+  "conn.sessionLimit": "このホストは接続数の上限に達しています。誰かが切断してからもう一度お試しください。",
+  "viewers.others": "他に操作中のデバイス：{n} 台",
   "unlock.title": "デスクトップのロック解除",
   "unlock.password": "パスワード",
   "unlock.submit": "ロック解除",

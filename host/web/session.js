@@ -171,7 +171,15 @@ export function initSession({
       fetch(path, { method: 'DELETE', keepalive: pageExit }).catch(() => {});
     }
   }
+  // The host reports how many other devices are connected to it.
+  function showViewers(others) {
+    const el = $('viewers');
+    el.hidden = !(others > 0);
+    el.querySelector('span').textContent = others > 0 ? t('viewers.others', { n: others }) : '';
+  }
+
   function stopSession({ deleteRemote = true } = {}) {
+    showViewers(0);
     ov()?.clearSlowConnect();
     clearAutoReconnect(true);
     clearFirstFrameWatchdog(current, true);
@@ -302,6 +310,7 @@ export function initSession({
         offerMaxSize: null,
       };
       current = session;
+      showViewers(0);
       const recoverInput = () => {
         if (current !== session) return;
         inputFailed = true;
@@ -349,6 +358,7 @@ export function initSession({
           await onDisplayConfigChanged();
           return;
         }
+        if (data.startsWith('viewers:')) { showViewers(Number(data.slice(8))); return; }
         if (data === 'session-locked') { stopSession(); ov()?.showLocked(); return; }
         if (data === 'direction-switched' || data === 'session-replaced') directionSwitched(data === 'session-replaced' ? t('conn.lost') : t('conn.directionSwitched'));
       };
@@ -638,6 +648,10 @@ export function initSession({
         suppressAutoReconnect = true;
         clearAutoReconnect(true);
         ov()?.showLocked();
+      } else if (error.code === 'session-limit') {
+        suppressAutoReconnect = true;
+        clearAutoReconnect(true);
+        ov()?.showConnection(t('conn.sessionLimit'), true);
       } else if (error.code === 'reverse-control') {
         suppressAutoReconnect = true;
         clearAutoReconnect(true);

@@ -1,4 +1,4 @@
-import { api, readStorage, writeStorage } from './api.js';
+import { api, getClientId, readStorage, writeStorage } from './api.js';
 import { setAudioOffer } from './codec.js';
 import { resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget } from './display-mode.js';
 import { installDisplaySwitcher } from './display-switcher.js';
@@ -373,7 +373,8 @@ function startViewer() {
       const curHiDPI = !isWin && (next.pixelWidth || next.width) > next.width;
       if (curW !== target.width || curH !== target.height || curHiDPI !== target.hiDPI) {
         try {
-          next = await api('/api/displays/' + encodeURIComponent(next.id) + '/mode', 'POST', target);
+          // `auto` lets the host refuse while another device is using it.
+          next = await api('/api/displays/' + encodeURIComponent(next.id) + '/mode', 'POST', { ...target, auto: true, clientId: getClientId() });
         } catch {
           // Keep current virtual mode if the host cannot apply this geometry.
         }
