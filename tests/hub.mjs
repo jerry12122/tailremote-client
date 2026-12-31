@@ -55,18 +55,18 @@ const text = (p, s) => p.$eval(s, e => e.textContent);
 const active = (p) => p.evaluate(() => document.activeElement.closest('[data-id]')?.dataset.id ?? document.activeElement.id);
 
 const p = await open(); await go(p);
-let n = await names(p); ok('排序：手動在前、在線優先、數字照大小', n.join() === '客廳電腦,<img src=x onerror=alert(1)>,studio-mac,nas,build-9,build-10,office-pc', n.join());
+let n = await names(p); ok('排序：在線優先、同狀態按名稱、數字照大小', n.join() === '<img src=x onerror=alert(1)>,客廳電腦,studio-mac,nas,build-9,build-10,office-pc', n.join());
 ok('狀態有文字', (await p.$$eval('.sub', e => e.map(x => x.textContent.split(' ')[0]).join())).includes('憑證無法驗證'));
 await p.screenshot({ path: `${out}/list-light.png` });
 const row = (i) => p.$$('.row:not([hidden])').then(r => r[i]);
-await (await row(1)).click(); ok('點一下只選取', (await calls(p)).length === 0 && await p.$eval('[data-id="ts:b"]', e => e.getAttribute('aria-selected')) === 'true');
+await (await row(0)).click(); ok('點一下只選取', (await calls(p)).length === 0 && await p.$eval('[data-id="ts:b"]', e => e.getAttribute('aria-selected')) === 'true');
 await p.mouse.move(600, 300); await p.screenshot({ path: `${out}/selected-light.png` });
-await (await row(1)).click({ count: 2 }); ok('連按兩下開啟一次', JSON.stringify(await calls(p)) === '[["open_host",{"id":"ts:b"}]]');
-await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); ok('方向鍵移動', await active(p) === 'ts:c', await active(p));
+await (await row(0)).click({ count: 2 }); ok('連按兩下開啟一次', JSON.stringify(await calls(p)) === '[["open_host",{"id":"ts:b"}]]');
+for (let k = 0; k < 3; k++) await p.keyboard.press('ArrowDown'); ok('方向鍵移動', await active(p) === 'ts:c', await active(p));
 await p.keyboard.press('Enter'); await wait(50); ok('開啟失敗的說明', (await text(p, '#alert h3')) === '無法開啟「nas」' && (await text(p, '#alert .lead')) === '找不到這台主機');
 await wait(200); await p.screenshot({ path: `${out}/alert-light.png` });
 ok('提示還開著（同一次按鍵不會把它按掉）', await p.$eval('#alert', d => d.open)); await p.keyboard.press('Enter'); await wait(50); ok('Return 關掉提示並回到清單', await active(p) === 'ts:c' && !(await p.$eval('#alert', d => d.open)));
-await calls(p); await p.keyboard.press('End'); ok('End 到最後', await active(p) === 'ts:a'); await p.keyboard.press('Home'); ok('Home 到第一', (await active(p)).startsWith('url:'));
+await calls(p); await p.keyboard.press('End'); ok('End 到最後', await active(p) === 'ts:a'); await p.keyboard.press('Home'); ok('Home 到第一', await active(p) === 'ts:b', await active(p)); await p.keyboard.press('ArrowDown');
 await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await wait(50); ok('鍵盤打開設定', (await text(p, '#sheet h3')) === '客廳電腦');
 await wait(200); await p.screenshot({ path: `${out}/settings-light.png` });
 await p.focus('#sheet [role=switch]'); await p.keyboard.press('Space'); await p.type('#f-code', 'AB12CD'); await p.keyboard.press('Enter'); await wait(60);
@@ -88,7 +88,7 @@ await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.
 ok('新增後關閉並選取新主機', !(await p.$eval('#sheet', d => d.open)) && await p.$eval('[data-id="url:new"]', e => e.getAttribute('aria-selected')) === 'true');
 await calls(p);
 // 右鍵選單
-await (await row(3)).click({ button: 'right' }); let c = (await calls(p))[0]; ok('右鍵選單送出螢幕像素座標', c[0] === 'host_menu' && c[1].id === 'ts:d' && c[1].x > 100 && c[1].tab === false, JSON.stringify(c));
+await (await row(2)).click({ button: 'right' }); let c = (await calls(p))[0]; ok('右鍵選單送出螢幕像素座標', c[0] === 'host_menu' && c[1].id === 'ts:d' && c[1].x > 100 && c[1].tab === false, JSON.stringify(c));
 await p.evaluate(() => fire('menu', 'edit|ts:d')); await wait(30); ok('選單動作：設定', (await text(p, '#sheet h3')) === 'studio-mac'); 
 ok('https 主機才有自簽憑證選項', (await p.$$('#sheet [role=switch]')).length === 2); await p.keyboard.press('Escape'); await wait(30);
 await p.evaluate(() => fire('menu', 'edit|__proto__')); await wait(30); ok('不存在的主機不動作', !(await p.$eval('#sheet', d => d.open)));
@@ -156,7 +156,7 @@ await p.close();
   await t.evaluate(() => fire('menu', 'send|ts:d')); await wait(30); ok('選單：傳送檔案', JSON.stringify(await calls(t)) === '[["show_transfers",{"id":"ts:d"}]]');
   await t.click('#transfers'); await wait(30); ok('傳輸按鈕帶目前的主機', JSON.stringify(await calls(t)) === '[["show_transfers",{"id":"ts:b"}]]');
   // 對話框開著時遠端畫面讓開
-  await t.evaluate(() => { window.covers = []; fire('menu', 'edit|ts:d'); }); await wait(30); await t.click('#sheet .lead-end').catch(() => {}); await t.keyboard.press('Escape'); await wait(60); ok('對話框開關時通知遠端畫面讓開', (await t.evaluate(() => covers.join())) === 'true,false', await t.evaluate(() => covers.join()));
+  await t.evaluate(() => { window.covers = []; fire('menu', 'edit|ts:d'); }); await wait(30); await t.click('#sheet .lead-end'); await t.keyboard.press('Escape'); await wait(30); await t.keyboard.press('Escape'); await wait(60); ok('對話框開關時通知遠端畫面讓開', (await t.evaluate(() => covers.join())) === 'true,false', await t.evaluate(() => covers.join()));
   // 側邊欄：拖寬、鍵盤、隱藏、變窄自動收起
   await t.mouse.move(239, 300); await t.mouse.down(); await t.mouse.move(300, 300, { steps: 4 }); await t.mouse.up(); await wait(60); i = await inset(); ok('拖分隔線改寬度', i.left === 302 * 2, JSON.stringify(i));
   await t.mouse.move(300, 300); await t.mouse.down(); await t.mouse.move(900, 300, { steps: 4 }); await t.mouse.up(); await wait(60); ok('寬度有上限', (await inset()).left === 401 * 2);
@@ -164,7 +164,7 @@ await p.close();
   await combo('Control', 'Shift', 'B'); await wait(60); ok('Ctrl+Shift+B 隱藏側邊欄，遠端畫面往左補滿', (await inset()).left === 0 && await t.$eval('#sidebar', e => e.hidden)); await t.screenshot({ path: `${out}/nosidebar.png` });
   await combo('Control', 'f'); await wait(60); ok('Ctrl+F 把側邊欄叫回來並進搜尋', !(await t.$eval('#sidebar', e => e.hidden)) && await active(t) === 'filter');
   await t.setViewport({ width: 520, height: 500, deviceScaleFactor: 2 }); await wait(120); ok('視窗變窄自動收起', await t.$eval('#sidebar', e => e.hidden) && (await inset()).left === 0);
-  await t.setViewport({ width: 1000, height: 640, deviceScaleFactor: 1.5 }); await wait(120); i = await inset(); ok('變寬再打開；換到 150% 螢幕重新回報', !(await t.$eval('#sidebar', e => e.hidden)) && i.left === 301.5 && i.top === 66, JSON.stringify(i));
+  await t.setViewport({ width: 1000, height: 640, deviceScaleFactor: 1.5 }); await wait(120); i = await inset(); ok('變寬再打開；換到 150% 螢幕重新回報', !(await t.$eval('#sidebar', e => e.hidden)) && i.left === 301.5 && i.top === 75 * 1.5, JSON.stringify(i));
   await t.reload(); await t.waitForSelector('[data-id]'); await wait(80); ok('記住側邊欄寬度', (await inset()).left === 301.5); await t.evaluate(() => localStorage.clear());
   await t.setViewport({ width: 520, height: 500, deviceScaleFactor: 1.5 }); await wait(80); ok('窄視窗沒有分頁時列表留著', !(await t.$eval('#sidebar', e => e.hidden))); await t.setViewport({ width: 1000, height: 640, deviceScaleFactor: 1.5 }); await wait(80);
   // 拖檔案到主機上
